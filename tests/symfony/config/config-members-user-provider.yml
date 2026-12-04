@@ -1,0 +1,29 @@
+webauthn:
+  controllers:
+    enabled: true
+    creation:
+      add_passkey:
+        options_path: '/devices/add/passkey/options'
+        result_path: '/devices/add/passkey'
+        user_entity_guesser: 'Webauthn\Bundle\Security\Guesser\CurrentUserEntityGuesser'
+      members_add_passkey:
+        options_path: '/members/passkey/options'
+        result_path: '/members/passkey'
+        user_entity_guesser: 'Webauthn\Bundle\Security\Guesser\CurrentUserEntityGuesser'
+security:
+  password_hashers:
+    Symfony\Component\Security\Core\User\InMemoryUser: plaintext
+  providers:
+    members:
+      memory:
+        users:
+          admin: { password: 'password of the member', roles: [ 'ROLE_USER' ] }
+  firewalls:
+    members:
+      pattern: '^/members'
+      provider: members
+      http_basic: ~
+    main:
+      entry_point: http_basic
+      http_basic:
+        provider: members
