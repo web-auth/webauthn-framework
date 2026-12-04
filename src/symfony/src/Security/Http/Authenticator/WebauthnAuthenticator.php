@@ -11,6 +11,7 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Security\Core\Authentication\Token\TokenInterface;
 use Symfony\Component\Security\Core\Exception\AuthenticationException;
+use Symfony\Component\Security\Core\Exception\UserNotFoundException;
 use Symfony\Component\Security\Core\User\UserInterface;
 use Symfony\Component\Security\Core\User\UserProviderInterface;
 use Symfony\Component\Security\Http\Authentication\AuthenticationFailureHandlerInterface;
@@ -281,7 +282,8 @@ final class WebauthnAuthenticator implements AuthenticatorInterface, Interactive
                 $publicKeyCredentialCreationOptions,
                 $request->getHost()
             );
-            if ($this->credentialUserEntityRepository->findOneByUsername($userEntity->name) !== null) {
+            if ($this->credentialUserEntityRepository->findOneByUsername($userEntity->name) !== null
+                || $this->isKnownToUserProvider($userEntity->name)) {
                 throw InvalidDataException::create($userEntity, 'The username already exists');
             }
             if ($this->publicKeyCredentialSourceRepository->findOneByCredentialId(
@@ -306,6 +308,23 @@ final class WebauthnAuthenticator implements AuthenticatorInterface, Interactive
             }
             throw new AuthenticationException($e->getMessage(), $e->getCode(), $e);
         }
+    }
+
+    /**
+     * A registration signs in the user that the user provider of the firewall returns for the new username. When that
+     * provider already knows the username, the user it returns is an existing account and not the one being created,
+     * even if the user entity repository reports the username free: the provider may know more accounts than the
+     * repository (a chain of providers for instance) or compare usernames differently. Such a username is taken.
+     */
+    private function isKnownToUserProvider(string $username): bool
+    {
+        try {
+            $this->userProvider->loadUserByIdentifier($username);
+        } catch (UserNotFoundException) {
+            return false;
+        }
+
+        return true;
     }
 
     private function saveCredential(CredentialRecord $credentialRecord): void

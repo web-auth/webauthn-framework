@@ -16,6 +16,7 @@ use Webauthn\Bundle\DependencyInjection\Compiler\AttestationStatementSupportComp
 use Webauthn\Bundle\DependencyInjection\Compiler\CeremonyStepManagerFactoryCompilerPass;
 use Webauthn\Bundle\DependencyInjection\Compiler\CoseAlgorithmCompilerPass;
 use Webauthn\Bundle\DependencyInjection\Compiler\CounterCheckerSetterCompilerPass;
+use Webauthn\Bundle\DependencyInjection\Compiler\CurrentUserEntityGuesserCompilerPass;
 use Webauthn\Bundle\DependencyInjection\Compiler\DynamicRouteCompilerPass;
 use Webauthn\Bundle\DependencyInjection\Compiler\EventDispatcherSetterCompilerPass;
 use Webauthn\Bundle\DependencyInjection\Compiler\ExtensionOutputCheckerCompilerPass;
@@ -67,6 +68,11 @@ final class WebauthnBundle extends Bundle
         $container->addCompilerPass(new PasskeyEndpointsCompilerPass(), PassConfig::TYPE_BEFORE_OPTIMIZATION, 0);
         $container->addCompilerPass(
             new PublicKeyCredentialSourceRepositoryAliasCompilerPass(),
+            PassConfig::TYPE_BEFORE_OPTIMIZATION,
+            0
+        );
+        $container->addCompilerPass(
+            new CurrentUserEntityGuesserCompilerPass(),
             PassConfig::TYPE_BEFORE_OPTIMIZATION,
             0
         );

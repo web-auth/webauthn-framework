@@ -1,0 +1,12 @@
+security:
+  providers:
+    staff:
+      memory:
+        users:
+          operator: { roles: [ 'ROLE_ADMIN' ] }
+    everybody:
+      chain:
+        providers: [ 'staff', 'default' ]
+  firewalls:
+    main:
+      provider: everybody

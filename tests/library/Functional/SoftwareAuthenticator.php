@@ -13,6 +13,7 @@ use CBOR\NegativeIntegerObject;
 use CBOR\StringStream;
 use CBOR\TextStringObject;
 use CBOR\UnsignedIntegerObject;
+use Closure;
 use Cose\Algorithms;
 use Cose\Key\Ec2Key;
 use Cose\Key\Key;
@@ -71,9 +72,9 @@ final class SoftwareAuthenticator
     /**
      * A "packed" full attestation. The statement is signed with $attestationKey, or with a fresh key when none is
      * given. Without $x5c, it carries a self-made attestation certificate for that key; with $x5c, the entries are
-     * sent as they are.
+     * sent as they are: as a CBOR array when $x5c is a list, as a CBOR map with its keys in its order otherwise.
      *
-     * @param list<string>|null $x5c
+     * @param array<int, string>|null $x5c
      */
     public static function packed(
         string $challenge,
@@ -108,7 +109,7 @@ final class SoftwareAuthenticator
      * A "fido-u2f" attestation, always under the null AAGUID as the format requires. $x5c and $attestationKey follow
      * the rules of packed(); the format accepts exactly one certificate.
      *
-     * @param list<string>|null $x5c
+     * @param array<int, string>|null $x5c
      */
     public static function fidoU2f(
         string $challenge,
@@ -142,8 +143,12 @@ final class SoftwareAuthenticator
     /**
      * An "apple" anonymous attestation. The format has no signature: the self-made credential certificate carries
      * SHA-256(authData || clientDataHash) in the extension 1.2.840.113635.100.8.2, as SEQUENCE { [1] OCTET STRING }.
+     * Without $x5c, the statement carries that certificate alone; with $x5c, it carries what the closure returns for
+     * that certificate, under the rules of packed().
+     *
+     * @param (Closure(string): array<int, string>)|null $x5c
      */
-    public static function apple(string $challenge, string $aaguid): string
+    public static function apple(string $challenge, string $aaguid, ?Closure $x5c = null): string
     {
         $clientDataJSON = self::clientDataJSON($challenge);
         $credentialId = random_bytes(16);
@@ -161,7 +166,10 @@ final class SoftwareAuthenticator
         );
 
         return self::publicKeyCredential($credentialId, $clientDataJSON, $authData, 'apple', [
-            MapItem::create(TextStringObject::create('x5c'), self::certificateList([$credentialCertificate])),
+            MapItem::create(
+                TextStringObject::create('x5c'),
+                self::certificateList($x5c === null ? [$credentialCertificate] : $x5c($credentialCertificate))
+            ),
         ]);
     }
 
@@ -259,10 +267,23 @@ final class SoftwareAuthenticator
     }
 
     /**
-     * @param list<string> $certificates
+     * @param array<int, string> $certificates
      */
-    private static function certificateList(array $certificates): ListObject
+    private static function certificateList(array $certificates): ListObject|MapObject
     {
+        if (! array_is_list($certificates)) {
+            return MapObject::create(
+                array_map(
+                    static fn (int $key, string $certificate): MapItem => MapItem::create(
+                        UnsignedIntegerObject::create($key),
+                        ByteStringObject::create($certificate)
+                    ),
+                    array_keys($certificates),
+                    $certificates
+                )
+            );
+        }
+
         return ListObject::create(
             array_map(
                 ByteStringObject::create(...),
