@@ -8,6 +8,7 @@ use function is_array;
 use function is_string;
 use Webauthn\AuthenticationExtensions\AuthenticationExtension;
 use Webauthn\AuthenticationExtensions\AuthenticationExtensions;
+use Webauthn\PublicKeyCredentialCreationOptions;
 
 /**
  * Decides whether a request body field can override the server-side default
@@ -90,6 +91,9 @@ final readonly class ClientOverridePolicy
      * type, trust path and AAGUID the authenticator claims. To let the client
      * ask for more attestation only, use
      * `ClientOverrideRule::restrictTo(['indirect', 'direct', 'enterprise'])`.
+     * Whatever the rule, the client never replaces an `enterprise` conveyance
+     * of the server, not even with `none`: see
+     * {@see self::getEffectiveValue()}.
      */
     public static function fromRules(
         ?ClientOverrideRule $userVerification = null,
@@ -127,10 +131,26 @@ final readonly class ClientOverridePolicy
      * Resolve the value to use for the given field: returns `$requestValue` if
      * the field is overridable AND the value passes the allow-list, otherwise
      * falls back to `$profileValue`.
+     *
+     * For the `attestation_conveyance` field, `$profileValue` has to be the
+     * conveyance the server chose, not `null`: an `enterprise` conveyance is
+     * the decision of the server alone and is kept whatever the client asks
+     * for and whatever the rule accepts, `none` included. The trust anchors
+     * pinned for the enterprise attestations apply under that conveyance
+     * only: a client that obtained `indirect` or `direct` would have its
+     * attestation verified against the root certificates of the Metadata
+     * Statements instead, and one that obtained `none` would not have it
+     * verified at all.
      */
     public function getEffectiveValue(string $field, mixed $requestValue, mixed $profileValue): mixed
     {
         if ($requestValue === null) {
+            return $profileValue;
+        }
+
+        if ($field === 'attestation_conveyance'
+            && $profileValue === PublicKeyCredentialCreationOptions::ATTESTATION_CONVEYANCE_PREFERENCE_ENTERPRISE
+        ) {
             return $profileValue;
         }
 

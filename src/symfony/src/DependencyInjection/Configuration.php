@@ -243,7 +243,7 @@ final readonly class Configuration implements ConfigurationInterface
             ->scalarPrototype()
             ->end()
             ->info(
-                'List of allowed values for attestation conveyance. Allowing "none" lets the client waive the attestation verification the profile requests'
+                'List of allowed values for attestation conveyance. Allowing "none" lets the client waive the attestation verification the profile requests. Whatever the list, an "enterprise" conveyance of the profile is never replaced'
             )
             ->end()
             ->end()

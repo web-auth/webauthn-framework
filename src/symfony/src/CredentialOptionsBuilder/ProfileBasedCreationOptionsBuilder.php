@@ -106,13 +106,17 @@ final readonly class ProfileBasedCreationOptionsBuilder implements PublicKeyCred
         return AuthenticatorSelectionCriteria::create($authenticatorAttachment, $userVerification, $residentKey);
     }
 
+    /**
+     * The override policy is given the conveyance of the profile, so that it can keep an "enterprise" conveyance
+     * whatever the client asks for, see {@see ClientOverridePolicy::getEffectiveValue()}.
+     */
     private function getEffectiveAttestation(PublicKeyCredentialCreationOptionsRequest $optionsRequest): ?string
     {
         /** @var string|null */
         return $this->overridePolicy->getEffectiveValue(
             'attestation_conveyance',
             $optionsRequest->attestation,
-            null // Will fallback to profile
+            $this->publicKeyCredentialCreationOptionsFactory->getAttestationConveyance($this->profile)
         );
     }
 
