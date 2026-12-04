@@ -28,6 +28,7 @@ use Throwable;
 use Webauthn\AttestationStatement\TPMAttestationStatementSupport;
 use Webauthn\AuthenticatorAttestationResponse;
 use Webauthn\AuthenticatorAttestationResponseValidator;
+use Webauthn\Exception\AttestationStatementLoadingException;
 use Webauthn\PublicKeyCredential;
 use Webauthn\PublicKeyCredentialCreationOptions;
 use Webauthn\PublicKeyCredentialRpEntity;
@@ -144,6 +145,35 @@ final class TPMAttestationStatementSupportTest extends AbstractTestCase
 
         $this->getAuthenticatorAttestationResponseValidator()
             ->check($response->response, $options, 'webauthn.firstyear.id.au');
+    }
+
+    /**
+     * "x5c" is a CBOR array. Sent as a map, the AIK certificate under the key 0, which the support verifies the
+     * signature with, would not have to be the first entry, which the certificate chain validator takes as the
+     * end-entity certificate. Here the map holds the genuine certificates of the fixture, the issuer first.
+     */
+    #[Test]
+    public function aStatementWhoseCertificatesAreNotAListIsNotLoaded(): void
+    {
+        $registration = json_decode(self::SHA1_TPM_REGISTRATION, true, 512, JSON_THROW_ON_ERROR);
+        $attestationObject = Decoder::create()
+            ->decode(StringStream::create(
+                Base64UrlSafe::decodeNoPadding($registration['response']['attestationObject'])
+            ))
+            ->normalize();
+        [$aikCertificate, $issuerCertificate] = $attestationObject['attStmt']['x5c'];
+        $attestationObject['attStmt']['x5c'] = [
+            1 => $issuerCertificate,
+            0 => $aikCertificate,
+        ];
+
+        $this->expectException(AttestationStatementLoadingException::class);
+        $this->expectExceptionMessage(
+            'The attestation statement value "x5c" must be a list with at least one certificate.'
+        );
+
+        TPMAttestationStatementSupport::create($this->clock)
+            ->load($attestationObject);
     }
 
     /**

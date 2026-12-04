@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Webauthn\AttestationStatement;
 
+use function array_is_list;
 use function array_key_exists;
 use CBOR\Decoder;
 use CBOR\MapObject;
@@ -133,7 +134,9 @@ final class PackedAttestationStatementSupport implements AttestationStatementSup
         $attStmt = $attestation['attStmt'];
         /** @var array<string> $certificates */
         $certificates = $attStmt['x5c'];
-        is_array($certificates) || throw AttestationStatementVerificationException::create(
+        (is_array($certificates) && array_is_list(
+            $certificates
+        )) || throw AttestationStatementVerificationException::create(
             'The attestation statement value "x5c" must be a list with at least one certificate.'
         );
         count($certificates) > 0 || throw AttestationStatementVerificationException::create(
