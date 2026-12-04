@@ -100,6 +100,16 @@ final class PublicKeyCredentialCreationOptionsFactory implements CanDispatchEven
     }
 
     /**
+     * Attestation conveyance configured for the profile, before any value sent by the client. A caller that lets the
+     * client override it hands this one to the override policy, which never lets the client replace an "enterprise"
+     * conveyance.
+     */
+    public function getAttestationConveyance(string $key): ?string
+    {
+        return $this->getProfile($key)['attestation_conveyance'] ?? null;
+    }
+
+    /**
      * Extensions configured for the profile, before any extension sent by the client. A caller that lets the client
      * add extensions starts from these ones, which the client can neither remove nor replace.
      */

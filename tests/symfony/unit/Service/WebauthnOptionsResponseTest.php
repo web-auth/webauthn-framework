@@ -20,6 +20,7 @@ use Webauthn\AttestationStatement\NoneAttestationStatementSupport;
 use Webauthn\AuthenticationExtensions\AuthenticationExtension;
 use Webauthn\AuthenticatorSelectionCriteria;
 use Webauthn\Bundle\Policy\ClientOverridePolicy;
+use Webauthn\Bundle\Policy\ClientOverrideRule;
 use Webauthn\Bundle\Repository\CredentialRecordRepositoryInterface;
 use Webauthn\Bundle\Security\Storage\OptionsStorage;
 use Webauthn\Bundle\Service\AbstractWebauthnOptionsBuilder;
@@ -91,6 +92,41 @@ final class WebauthnOptionsResponseTest extends TestCase
 
         static::assertSame(
             PublicKeyCredentialCreationOptions::ATTESTATION_CONVEYANCE_PREFERENCE_NONE,
+            $storage->last()
+                ->getPublicKeyCredentialOptions()
+                ->attestation,
+        );
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function conveyancesOtherThanEnterprise(): iterable
+    {
+        yield 'none' => [PublicKeyCredentialCreationOptions::ATTESTATION_CONVEYANCE_PREFERENCE_NONE];
+        yield 'indirect' => [PublicKeyCredentialCreationOptions::ATTESTATION_CONVEYANCE_PREFERENCE_INDIRECT];
+        yield 'direct' => [PublicKeyCredentialCreationOptions::ATTESTATION_CONVEYANCE_PREFERENCE_DIRECT];
+    }
+
+    #[Test]
+    #[DataProvider('conveyancesOtherThanEnterprise')]
+    public function forCreationKeepsTheEnterpriseConveyanceWhateverTheClientAsksFor(string $requestedConveyance): void
+    {
+        $storage = new InMemoryOptionsStorage();
+        $userEntity = PublicKeyCredentialUserEntity::create('alice', 'user-handle', 'Alice');
+
+        $this->helper($storage)
+            ->forCreation('example.com', $userEntity)
+            ->withAttestation(PublicKeyCredentialCreationOptions::ATTESTATION_CONVEYANCE_PREFERENCE_ENTERPRISE)
+            ->withClientOverrides(new ClientOverridePolicy([
+                'attestation_conveyance' => ClientOverrideRule::any(),
+            ]))
+            ->build($this->jsonRequest(json_encode([
+                'attestation' => $requestedConveyance,
+            ], JSON_THROW_ON_ERROR)));
+
+        static::assertSame(
+            PublicKeyCredentialCreationOptions::ATTESTATION_CONVEYANCE_PREFERENCE_ENTERPRISE,
             $storage->last()
                 ->getPublicKeyCredentialOptions()
                 ->attestation,

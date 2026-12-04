@@ -32,7 +32,8 @@ final readonly class ClientOverrideRule
 
     /**
      * Accepts any value the client sends, including `none` for the attestation
-     * conveyance, which waives the attestation the server requests: see
+     * conveyance, which waives the attestation the server requests unless the
+     * server chose the `enterprise` conveyance: see
      * {@see ClientOverridePolicy::fromRules()}.
      */
     public static function any(): self
