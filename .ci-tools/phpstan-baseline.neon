@@ -38,7 +38,7 @@ parameters:
 
 		-
 			rawMessage: '''
-				Fetching class constant class of deprecated interface Webauthn\Bundle\Repository\PublicKeyCredentialSourceRepositoryInterface:
+				Access to constant on deprecated interface Webauthn\Bundle\Repository\PublicKeyCredentialSourceRepositoryInterface:
 				since 5.3, use CredentialRecordRepositoryInterface instead. Will be removed in 6.0.
 			'''
 			identifier: classConstant.deprecatedInterface
@@ -77,7 +77,7 @@ parameters:
 
 		-
 			rawMessage: '''
-				Fetching class constant class of deprecated interface Webauthn\Bundle\Repository\PublicKeyCredentialSourceRepositoryInterface:
+				Access to constant on deprecated interface Webauthn\Bundle\Repository\PublicKeyCredentialSourceRepositoryInterface:
 				since 5.3, use CredentialRecordRepositoryInterface instead. Will be removed in 6.0.
 			'''
 			identifier: classConstant.deprecatedInterface
@@ -440,7 +440,7 @@ parameters:
 
 		-
 			rawMessage: '''
-				Fetching class constant class of deprecated class Webauthn\PublicKeyCredentialSource:
+				Access to constant on deprecated class Webauthn\PublicKeyCredentialSource:
 				since 5.3, use CredentialRecord instead. Will be removed in 6.0.
 			'''
 			identifier: classConstant.deprecatedClass
@@ -482,6 +482,15 @@ parameters:
 			identifier: method.childParameterType
 			count: 1
 			path: ../src/webauthn/src/MetadataService/Psr18HttpClient.php
+
+		-
+			rawMessage: '''
+				Call to deprecated method createFromKey() of class Jose\Component\KeyManagement\JWKFactory:
+				since 4.3.0 and will be removed in 5.0.0. Inject "JWKFactoryInterface" and call "fromKey()" instead.
+			'''
+			identifier: staticMethod.deprecated
+			count: 1
+			path: ../src/webauthn/src/MetadataService/Service/FidoAllianceCompliantMetadataService.php
 
 		-
 			rawMessage: '''

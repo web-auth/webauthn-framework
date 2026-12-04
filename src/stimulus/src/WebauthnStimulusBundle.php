@@ -7,6 +7,7 @@ namespace Webauthn\Stimulus;
 use function dirname;
 use function is_array;
 use function is_string;
+use Symfony\Component\AssetMapper\AssetMapperBundle;
 use Symfony\Component\AssetMapper\AssetMapperInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
@@ -34,6 +35,11 @@ final class WebauthnStimulusBundle extends AbstractBundle
         ]);
     }
 
+    /**
+     * Up to Symfony 8.1, FrameworkBundle ships the AssetMapper configuration itself, in the file probed below. Since
+     * Symfony 8.2, it comes from the AssetMapperBundle of the component, which FrameworkBundle registers on its own
+     * and exposes under the same "framework.asset_mapper" key.
+     */
     private function isAssetMapperAvailable(ContainerBuilder $container): bool
     {
         if (! interface_exists(AssetMapperInterface::class)) {
@@ -55,6 +61,7 @@ final class WebauthnStimulusBundle extends AbstractBundle
             return false;
         }
 
-        return is_file($frameworkBundlePath . '/Resources/config/asset_mapper.php');
+        return is_file($frameworkBundlePath . '/Resources/config/asset_mapper.php')
+            || class_exists(AssetMapperBundle::class);
     }
 }

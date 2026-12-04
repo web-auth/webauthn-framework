@@ -152,9 +152,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # PHP 8.2 is no longer maintained: these two jobs still run, but their failure does not block.
           - php-version: '8.2'
             lowest-deps: true
+            experimental: true
           - php-version: '8.2'
+            experimental: true
           - php-version: '8.3'
           - php-version: '8.4'
           - php-version: '8.5'

@@ -6,7 +6,6 @@ namespace Webauthn\Bundle\DependencyInjection;
 
 use function array_key_exists;
 use Cose\Algorithm\Algorithm;
-use function count;
 use function is_array;
 use function sprintf;
 use Symfony\Component\Config\Definition\ConfigurationInterface;
@@ -158,7 +157,10 @@ final class WebauthnExtension extends Extension implements PrependExtensionInter
     }
 
     /**
-     * @return array<string, mixed>|null
+     * Returns the first configuration set for DoctrineBundle, the one the DBAL types are added to. Since Symfony 8.2,
+     * ContainerBuilder::getExtensionConfig() no longer promises that each configuration is an array.
+     *
+     * @return array<mixed>|null
      */
     private function getDoctrineBundleConfiguration(ContainerBuilder $container): ?array
     {
@@ -169,9 +171,9 @@ final class WebauthnExtension extends Extension implements PrependExtensionInter
         if (! is_array($bundles) || ! array_key_exists('DoctrineBundle', $bundles)) {
             return null;
         }
-        $configs = $container->getExtensionConfig('doctrine');
+        $config = current($container->getExtensionConfig('doctrine'));
 
-        return count($configs) === 0 ? null : current($configs);
+        return is_array($config) ? $config : null;
     }
 
     /**
