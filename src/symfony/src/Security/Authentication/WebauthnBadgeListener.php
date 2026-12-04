@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Webauthn\Bundle\Security\Authentication;
 
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
+use Symfony\Component\Security\Core\Exception\UserNotFoundException;
 use Symfony\Component\Security\Core\User\UserInterface;
 use Symfony\Component\Security\Core\User\UserProviderInterface;
 use Symfony\Component\Security\Http\Event\CheckPassportEvent;
@@ -149,7 +150,8 @@ final readonly class WebauthnBadgeListener
         if (! $userEntity instanceof PublicKeyCredentialUserEntity) {
             return;
         }
-        if ($this->credentialUserEntityRepository->findOneByUsername($userEntity->name) !== null) {
+        if ($this->credentialUserEntityRepository->findOneByUsername($userEntity->name) !== null
+            || $this->isKnownToUserLoader($badge, $userEntity->name)) {
             throw InvalidDataException::create($userEntity, 'The username already exists');
         }
         $publicKeyCredentialSource = $this->attestationResponseValidator->check(
@@ -171,6 +173,23 @@ final readonly class WebauthnBadgeListener
             $userEntity,
             $publicKeyCredentialSource,
         );
+    }
+
+    /**
+     * A registration signs in the user that the user loader of the badge returns for the new username. When that
+     * loader already knows the username, the user it returns is an existing account and not the one being created,
+     * even if the user entity repository reports the username free: the loader may know more accounts than the
+     * repository (a chain of providers for instance) or compare usernames differently. Such a username is taken. The
+     * loader is called the way the badge calls it once resolved.
+     */
+    private function isKnownToUserLoader(WebauthnBadge $badge, string $username): bool
+    {
+        $userLoader = $badge->getUserLoader() ?? $this->userProvider->loadUserByIdentifier(...);
+        try {
+            return $userLoader($username, $badge->getAttributes() ?? []) !== null;
+        } catch (UserNotFoundException) {
+            return false;
+        }
     }
 
     private function saveCredential(CredentialRecord $credentialRecord): void
