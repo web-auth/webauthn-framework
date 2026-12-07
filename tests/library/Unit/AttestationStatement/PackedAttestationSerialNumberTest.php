@@ -18,6 +18,7 @@ use Symfony\Component\Uid\Uuid;
 use Webauthn\AttestationStatement\PackedAttestationStatementSupport;
 use Webauthn\AttestedCredentialData;
 use Webauthn\AuthenticatorData;
+use Webauthn\Exception\AttestationStatementVerificationException;
 use Webauthn\MetadataService\CertificateChain\CertificateToolbox;
 use Webauthn\Tests\PackedAttestationTrait;
 use Webauthn\TrustPath\CertificateTrustPath;
@@ -36,8 +37,6 @@ final class PackedAttestationSerialNumberTest extends TestCase
 
     private const SERIAL_NUMBER = "\x5d\x2b\x8f\x61\xa3\xc4\xe9\x07";
 
-    private const DEPRECATION = 'Since web-auth/webauthn-lib 5.4.0: Verifying a packed attestation whose certificate carries the serial number extension (1.3.6.1.4.1.45724.1.1.2) marked critical or with a value that is not an OCTET STRING is deprecated and "Webauthn\AttestationStatement\PackedAttestationStatementSupport" will refuse it in 6.0.0. Until then, the extension is ignored.';
-
     #[Test]
     public function theSerialNumberOfAnEnterpriseAttestationIsRead(): void
     {
@@ -50,31 +49,40 @@ final class PackedAttestationSerialNumberTest extends TestCase
     }
 
     /**
-     * @return iterable<string, array{Extension}>
+     * @return iterable<string, array{Extension, string}>
      */
     public static function malformedSerialNumberExtensions(): iterable
     {
         yield 'marked critical' => [
             UnknownExtension::create(self::OID_FIDO_GEN_CE_SERNUM, true, OctetString::create(self::SERIAL_NUMBER)),
+            'Extension 1.3.6.1.4.1.45724.1.1.2 must not be marked as critical',
         ];
         yield 'an INTEGER' => [
             UnknownExtension::create(self::OID_FIDO_GEN_CE_SERNUM, false, Integer::create(19_600_953)),
+            'Invalid 1.3.6.1.4.1.45724.1.1.2 extension format',
         ];
-        yield 'truncated' => [UnknownExtension::fromRawString(self::OID_FIDO_GEN_CE_SERNUM, false, "\xff")];
-        yield 'empty' => [UnknownExtension::fromRawString(self::OID_FIDO_GEN_CE_SERNUM, false, '')];
+        yield 'truncated' => [
+            UnknownExtension::fromRawString(self::OID_FIDO_GEN_CE_SERNUM, false, "\xff"),
+            'Invalid 1.3.6.1.4.1.45724.1.1.2 extension format',
+        ];
+        yield 'empty' => [
+            UnknownExtension::fromRawString(self::OID_FIDO_GEN_CE_SERNUM, false, ''),
+            'Invalid 1.3.6.1.4.1.45724.1.1.2 extension format',
+        ];
         yield 'of a universal type pki-framework does not implement' => [
             UnknownExtension::fromRawString(self::OID_FIDO_GEN_CE_SERNUM, false, "\x0f\x00"),
+            'Invalid 1.3.6.1.4.1.45724.1.1.2 extension format',
         ];
     }
 
     #[Test]
     #[DataProvider('malformedSerialNumberExtensions')]
-    public function aMalformedSerialNumberExtensionIsIgnoredWithADeprecation(Extension $extension): void
+    public function aMalformedSerialNumberExtensionIsRefused(Extension $extension, string $expectedMessage): void
     {
-        [$trustPath, $deprecations] = $this->verify($extension);
+        $this->expectException(AttestationStatementVerificationException::class);
+        $this->expectExceptionMessage($expectedMessage);
 
-        static::assertSame([self::DEPRECATION], $deprecations);
-        static::assertNull($trustPath->authenticatorSerialNumber());
+        $this->verify($extension);
     }
 
     #[Test]
