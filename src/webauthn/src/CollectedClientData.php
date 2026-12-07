@@ -8,7 +8,6 @@ use function array_key_exists;
 use function in_array;
 use function is_array;
 use function is_string;
-use const JSON_THROW_ON_ERROR;
 use ParagonIE\ConstantTime\Base64UrlSafe;
 use function sprintf;
 use Webauthn\Exception\InvalidDataException;
@@ -84,18 +83,6 @@ class CollectedClientData
     public static function create(string $rawData, array $data): self
     {
         return new self($rawData, $data);
-    }
-
-    /**
-     * @deprecated Since 5.3.0 and will be removed in 6.0.0. No replacement as not used anymore.
-     */
-    public static function createFormJson(string $data): self
-    {
-        $rawData = Base64UrlSafe::decodeNoPadding($data);
-        $json = json_decode($rawData, true, flags: JSON_THROW_ON_ERROR);
-        is_array($json) || throw InvalidDataException::create($data, 'Invalid JSON data.');
-
-        return self::create($rawData, $json);
     }
 
     /**
