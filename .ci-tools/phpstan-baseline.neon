@@ -491,15 +491,6 @@ parameters:
 
 		-
 			rawMessage: '''
-				Access to deprecated property $icon of class Webauthn\PublicKeyCredentialEntity:
-				since 5.1.0 and will be removed in 6.0.0. This value is always null.
-			'''
-			identifier: property.deprecated
-			count: 1
-			path: ../src/webauthn/src/Denormalizer/PublicKeyCredentialRpEntityDenormalizer.php
-
-		-
-			rawMessage: '''
 				Access to deprecated property $name of class Webauthn\PublicKeyCredentialRpEntity:
 				since 5.3.0 and will be removed in 6.0.0. The serialized options default rp.name to the Relying Party ID. Please set "" instead.
 			'''
@@ -557,12 +548,12 @@ parameters:
 
 		-
 			rawMessage: '''
-				Fetching deprecated class constant AUTHENTICATOR_TRANSPORT_CABLE of class Webauthn\PublicKeyCredentialDescriptor:
-				Please use AUTHENTICATOR_TRANSPORT_BLE instead. Will be removed in 6.0.0
+				Access to deprecated property $name of class Webauthn\PublicKeyCredentialRpEntity:
+				since 5.3.0 and will be removed in 6.0.0. The serialized options default rp.name to the Relying Party ID. Please set "" instead.
 			'''
-			identifier: classConstant.deprecated
+			identifier: property.deprecated
 			count: 1
-			path: ../src/webauthn/src/PublicKeyCredentialDescriptor.php
+			path: ../src/webauthn/src/PublicKeyCredentialRpEntity.php
 
 		-
 			rawMessage: 'Call to static method fromAsn1() of internal class Cose\Algorithm\Signature\ECDSA\ECSignature from outside its root namespace Cose.'

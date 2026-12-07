@@ -7,6 +7,7 @@ namespace Webauthn\Tests\Unit;
 use const E_USER_DEPRECATED;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
+use function property_exists;
 use ReflectionProperty;
 use Symfony\Component\Serializer\Normalizer\AbstractObjectNormalizer;
 use Webauthn\PublicKeyCredentialEntity;
@@ -90,17 +91,11 @@ final class EntityTest extends AbstractTestCase
     }
 
     #[Test]
-    public function theNameOfTheAbstractEntityIsNotDeprecated(): void
+    public function theAbstractEntityDeclaresNeitherTheNameNorTheIcon(): void
     {
-        // Given
-        $property = new ReflectionProperty(PublicKeyCredentialEntity::class, 'name');
-
-        // When
-        $docComment = $property->getDocComment();
-
         // Then
-        static::assertIsString($docComment);
-        static::assertStringNotContainsString('@deprecated', $docComment);
+        static::assertFalse(property_exists(PublicKeyCredentialEntity::class, 'name'));
+        static::assertFalse(property_exists(PublicKeyCredentialEntity::class, 'icon'));
     }
 
     #[Test]
@@ -113,6 +108,7 @@ final class EntityTest extends AbstractTestCase
         $docComment = $property->getDocComment();
 
         // Then
+        static::assertSame(PublicKeyCredentialUserEntity::class, $property->getDeclaringClass()->getName());
         static::assertIsString($docComment);
         static::assertStringNotContainsString('@deprecated', $docComment);
     }

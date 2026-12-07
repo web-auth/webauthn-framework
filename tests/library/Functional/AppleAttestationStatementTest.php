@@ -81,8 +81,6 @@ final class AppleAttestationStatementTest extends AbstractTestCase
         static::assertTrue($authenticatorData->isUserPresent());
         static::assertTrue($authenticatorData->isUserVerified());
         static::assertTrue($authenticatorData->hasAttestedCredentialData());
-        static::assertSame(0, $authenticatorData->getReservedForFutureUse1());
-        static::assertSame(0, $authenticatorData->getReservedForFutureUse2());
         static::assertSame(0, $authenticatorData->signCount);
         static::assertInstanceOf(AttestedCredentialData::class, $authenticatorData->attestedCredentialData);
         static::assertFalse($authenticatorData->hasExtensions());

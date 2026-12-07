@@ -186,19 +186,6 @@ final class PseudoRandomFunctionInputExtensionBuilderTest extends AbstractTestCa
     }
 
     #[Test]
-    public function deprecatedHmacSecretMcAliasStillReportsTheSameResult(): void
-    {
-        $single = PseudoRandomFunctionInputExtensionBuilder::create()
-            ->withCredentialInputs('cred-A', 'salt-A');
-        $multiple = PseudoRandomFunctionInputExtensionBuilder::create()
-            ->withCredentialInputs('cred-A', 'salt-A')
-            ->withCredentialInputs('cred-B', 'salt-B');
-
-        static::assertFalse($single->requiresHmacSecretMc());
-        static::assertTrue($multiple->requiresHmacSecretMc());
-    }
-
-    #[Test]
     public function buildingWithoutAnyInputThrows(): void
     {
         $this->expectException(AuthenticationExtensionException::class);
