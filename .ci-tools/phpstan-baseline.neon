@@ -58,13 +58,13 @@ parameters:
 			path: ../src/symfony/src/DependencyInjection/WebauthnExtension.php
 
 		-
-			rawMessage: 'Parameter #1 $data (array{Webauthn\PublicKeyCredentialUserEntity, Webauthn\PublicKeyCredentialDescriptor, Webauthn\PublicKeyCredentialOptions, bool, bool, bool, bool, int, ...}) of method Webauthn\Bundle\Security\Authentication\Token\WebauthnToken::__unserialize() should be contravariant with parameter $data (array) of method Symfony\Component\Security\Core\Authentication\Token\AbstractToken::__unserialize()'
+			rawMessage: 'Parameter #1 $data (array{0: Webauthn\PublicKeyCredentialUserEntity, 1: Webauthn\PublicKeyCredentialDescriptor, 2: Webauthn\PublicKeyCredentialOptions, 3: bool, 4: bool, 5: bool, 6: bool, 7: int, ...}) of method Webauthn\Bundle\Security\Authentication\Token\WebauthnToken::__unserialize() should be contravariant with parameter $data (array) of method Symfony\Component\Security\Core\Authentication\Token\AbstractToken::__unserialize()'
 			identifier: method.childParameterType
 			count: 1
 			path: ../src/symfony/src/Security/Authentication/Token/WebauthnToken.php
 
 		-
-			rawMessage: 'Parameter #1 $data (array{Webauthn\PublicKeyCredentialUserEntity, Webauthn\PublicKeyCredentialDescriptor, Webauthn\PublicKeyCredentialOptions, bool, bool, bool, bool, int, ...}) of method Webauthn\Bundle\Security\Authentication\Token\WebauthnToken::__unserialize() should be contravariant with parameter $data (array) of method Symfony\Component\Security\Core\Authentication\Token\TokenInterface::__unserialize()'
+			rawMessage: 'Parameter #1 $data (array{0: Webauthn\PublicKeyCredentialUserEntity, 1: Webauthn\PublicKeyCredentialDescriptor, 2: Webauthn\PublicKeyCredentialOptions, 3: bool, 4: bool, 5: bool, 6: bool, 7: int, ...}) of method Webauthn\Bundle\Security\Authentication\Token\WebauthnToken::__unserialize() should be contravariant with parameter $data (array) of method Symfony\Component\Security\Core\Authentication\Token\TokenInterface::__unserialize()'
 			identifier: method.childParameterType
 			count: 1
 			path: ../src/symfony/src/Security/Authentication/Token/WebauthnToken.php
@@ -209,12 +209,6 @@ parameters:
 			identifier: property.deprecated
 			count: 1
 			path: ../src/webauthn/src/Denormalizer/PublicKeyCredentialRpEntityDenormalizer.php
-
-		-
-			rawMessage: 'Offset ''type'' on array{type: string} in isset() always exists and is not nullable.'
-			identifier: isset.offset
-			count: 1
-			path: ../src/webauthn/src/Denormalizer/TrustPathDenormalizer.php
 
 		-
 			rawMessage: 'Parameter #1 $options (array<string, string>) of method Webauthn\MetadataService\Psr18HttpClient::withOptions() should be contravariant with parameter $options (array) of method Symfony\Contracts\HttpClient\HttpClientInterface::withOptions()'
