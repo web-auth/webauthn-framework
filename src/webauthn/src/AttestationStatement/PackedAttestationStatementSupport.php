@@ -25,7 +25,6 @@ use SpomkyLabs\Pki\X509\Certificate\Certificate;
 use SpomkyLabs\Pki\X509\Certificate\Extension\UnknownExtension;
 use SpomkyLabs\Pki\X509\Certificate\Extensions;
 use SpomkyLabs\Pki\X509\Certificate\TBSCertificate;
-use function trigger_deprecation;
 use Webauthn\AuthenticatorData;
 use Webauthn\Event\AttestationStatementLoaded;
 use Webauthn\Event\CanDispatchEvents;
@@ -251,14 +250,17 @@ final class PackedAttestationStatementSupport implements AttestationStatementSup
             );
         }
 
-        if ($extensions->has(self::OID_FIDO_GEN_CE_SERNUM) && $trustPath->authenticatorSerialNumber() === null) {
-            trigger_deprecation(
-                'web-auth/webauthn-lib',
-                '5.4.0',
-                'Verifying a packed attestation whose certificate carries the serial number extension (%s) marked critical or with a value that is not an OCTET STRING is deprecated and "%s" will refuse it in 6.0.0. Until then, the extension is ignored.',
-                self::OID_FIDO_GEN_CE_SERNUM,
-                self::class
-            );
+        if ($extensions->has(self::OID_FIDO_GEN_CE_SERNUM)) {
+            if ($extensions->get(self::OID_FIDO_GEN_CE_SERNUM)->isCritical()) {
+                throw AttestationStatementVerificationException::create(
+                    'Extension ' . self::OID_FIDO_GEN_CE_SERNUM . ' must not be marked as critical'
+                );
+            }
+            if ($trustPath->authenticatorSerialNumber() === null) {
+                throw AttestationStatementVerificationException::create(
+                    'Invalid ' . self::OID_FIDO_GEN_CE_SERNUM . ' extension format'
+                );
+            }
         }
 
         return $certificate;
