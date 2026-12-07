@@ -126,7 +126,7 @@ final readonly class Configuration implements ConfigurationInterface
             ->children()
             ->arrayNode('origins')
             ->info(
-                'Origins published on the "/.well-known/webauthn" endpoint, which is only served when this list or "webauthn.allowed_origins" is not empty. The list is independent from the origins the verifiers accept. When it is empty, the endpoint publishes the deprecated "webauthn.allowed_origins" instead; 6.0 publishes this list only.'
+                'Origins published on the "/.well-known/webauthn" endpoint, which is only served when this list is not empty. The list is independent from the origins the verifiers accept.'
             )
             ->scalarPrototype()
             ->cannotBeEmpty()
