@@ -140,7 +140,7 @@ final class OptionsScopeTest extends WebauthnTestCase
     {
         $securityKey = new SecurityKey('localhost');
         static::getContainer()->get(PublicKeyCredentialSourceRepository::class)
-            ->saveCredentialSource($securityKey->credentialRecordFor('foo'));
+            ->saveCredentialRecord($securityKey->credentialRecordFor('foo'));
 
         return $securityKey;
     }

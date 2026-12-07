@@ -45,7 +45,6 @@ use Webauthn\Bundle\Doctrine\Type as DbalType;
 use Webauthn\Bundle\Doctrine\UnmappedEntityListener;
 use Webauthn\Bundle\Policy\ClientOverridePolicy;
 use Webauthn\Bundle\Repository\CredentialRecordRepositoryInterface;
-use Webauthn\Bundle\Repository\PublicKeyCredentialSourceRepositoryInterface;
 use Webauthn\Bundle\Repository\PublicKeyCredentialUserEntityRepositoryInterface;
 use Webauthn\Bundle\Security\Storage\OptionsStorage;
 use Webauthn\Bundle\Service\PublicKeyCredentialCreationOptionsFactory;
@@ -115,9 +114,6 @@ final class WebauthnExtension extends Extension implements PrependExtensionInter
 
         $container->setAlias(FakeCredentialGenerator::class, $config['fake_credential_generator']);
         $container->setAlias(CredentialRecordRepositoryInterface::class, $config['credential_repository']);
-        // @deprecated Will be removed in 6.0.0. Kept for BC: code still type-hinting the legacy interface
-        // resolves to the same service when the configured repository implements it.
-        $container->setAlias(PublicKeyCredentialSourceRepositoryInterface::class, $config['credential_repository']);
         $container->setAlias(PublicKeyCredentialUserEntityRepositoryInterface::class, $config['user_repository']);
 
         $container->setAlias(CounterChecker::class, $config['counter_checker']);
