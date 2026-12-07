@@ -26,7 +26,7 @@ final class PublicKeyCredentialCreationOptionsFactory implements CanDispatchEven
     private EventDispatcherInterface $eventDispatcher;
 
     /**
-     * @param array<string, array{rp: array{name: string, id: ?string}, challenge_length: int, timeout?: ?int, attestation_conveyance?: ?string, authenticator_selection_criteria: array{authenticator_attachment: ?string, user_verification: ?string, resident_key: ?string}, public_key_credential_parameters: list<int>, extensions: array<string, mixed>, conditional_create?: bool}> $profiles
+     * @param array<string, array{rp: array{id: ?string}, challenge_length: int, timeout?: ?int, attestation_conveyance?: ?string, authenticator_selection_criteria: array{authenticator_attachment: ?string, user_verification: ?string, resident_key: ?string}, public_key_credential_parameters: list<int>, extensions: array<string, mixed>, conditional_create?: bool}> $profiles
      */
     public function __construct(
         private readonly array $profiles,
@@ -119,7 +119,7 @@ final class PublicKeyCredentialCreationOptionsFactory implements CanDispatchEven
     }
 
     /**
-     * @return array{rp: array{name: string, id: ?string}, challenge_length: int, timeout?: ?int, attestation_conveyance?: ?string, authenticator_selection_criteria: array{authenticator_attachment: ?string, user_verification: ?string, resident_key: ?string}, public_key_credential_parameters: list<int>, extensions: array<string, mixed>, conditional_create?: bool}
+     * @return array{rp: array{id: ?string}, challenge_length: int, timeout?: ?int, attestation_conveyance?: ?string, authenticator_selection_criteria: array{authenticator_attachment: ?string, user_verification: ?string, resident_key: ?string}, public_key_credential_parameters: list<int>, extensions: array<string, mixed>, conditional_create?: bool}
      */
     private function getProfile(string $key): array
     {
@@ -158,15 +158,14 @@ final class PublicKeyCredentialCreationOptionsFactory implements CanDispatchEven
     }
 
     /**
-     * The deprecated `webauthn.creation_profiles.*.rp.name` node is passed as is. When it is omitted, the entity keeps
-     * an empty name and PublicKeyCredentialRpEntityDenormalizer defaults it to the Relying Party ID, so a profile that
-     * dropped the deprecated node no longer triggers the deprecation of the entity itself.
+     * The profiles no longer have a "rp.name" node since 6.0.0. The entity keeps an empty name, which
+     * PublicKeyCredentialRpEntityDenormalizer defaults to the Relying Party ID.
      *
-     * @param array{rp: array{name: string, id: ?string}} $profile
+     * @param array{rp: array{id: ?string}} $profile
      */
     private function createRpEntity(array $profile): PublicKeyCredentialRpEntity
     {
-        return PublicKeyCredentialRpEntity::create($profile['rp']['name'], $profile['rp']['id']);
+        return PublicKeyCredentialRpEntity::create('', $profile['rp']['id']);
     }
 
     /**
