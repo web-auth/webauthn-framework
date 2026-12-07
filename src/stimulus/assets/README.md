@@ -158,13 +158,13 @@ await dispatchSignals(serverResponse);
 
 ### Common Values (all controllers)
 
-| Value                | Type    | Description                         | Default                                                   |
-| -------------------- | ------- | ----------------------------------- | --------------------------------------------------------- |
-| `optionsUrl`         | String  | URL to fetch options from           | `/authentication/options`, `/registration/options`        |
-| `resultUrl`          | String  | URL to send result to               | `/authentication/verify`, `/registration/verify`          |
-| `submitViaForm`      | Boolean | Submit via form instead of API      | `false`                                                   |
-| `successRedirectUri` | String  | Redirect URL after success          | -                                                         |
-| `requestHeaders`     | Object  | Headers of the two `fetch` requests | `Content-Type` and `Accept` set to `application/json`     |
+| Value                | Type    | Description                         | Default                                               |
+| -------------------- | ------- | ----------------------------------- | ----------------------------------------------------- |
+| `optionsUrl`         | String  | URL to fetch options from           | `/authentication/options`, `/registration/options`    |
+| `resultUrl`          | String  | URL to send result to               | `/authentication/verify`, `/registration/verify`      |
+| `submitViaForm`      | Boolean | Submit via form instead of API      | `false`                                               |
+| `successRedirectUri` | String  | Redirect URL after success          | -                                                     |
+| `requestHeaders`     | Object  | Headers of the two `fetch` requests | `Content-Type` and `Accept` set to `application/json` |
 
 ### Authentication-specific Values
 
