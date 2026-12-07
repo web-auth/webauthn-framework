@@ -688,6 +688,11 @@ final readonly class Configuration implements ConfigurationInterface
             )
             ->end()
             ->booleanNode('tpm_acknowledge_insecure_algorithm')
+            ->setDeprecated(
+                'web-auth/webauthn-symfony-bundle',
+                '5.4.0',
+                'The "%path%.%node%" option is deprecated and will be removed in 6.0.0, which rejects the TPM attestation statements signed with RS1.'
+            )
             ->defaultFalse()
             ->info(
                 'Acknowledge that RS1 (RSASSA-PKCS1-v1_5 with SHA-1) is insecure and verify the TPM attestation statements signed with it. Without this acknowledgement, verifying such a statement emits a warning, which the Symfony error handler turns into an exception in debug mode and which cose-lib v5 will replace with an exception. Enable it only when the application has to keep registering these TPMs, for instance to pass the platform attestation tests of the FIDO Conformance Tools.'
