@@ -41,15 +41,6 @@ parameters:
 
 		-
 			rawMessage: '''
-				Call to deprecated method setSecuredRelyingPartyId() of class Webauthn\Bundle\DependencyInjection\Compiler\CeremonyStepManagerFactoryCompilerPass:
-				Will be removed in 6.0.0
-			'''
-			identifier: method.deprecated
-			count: 1
-			path: ../src/symfony/src/DependencyInjection/Compiler/CeremonyStepManagerFactoryCompilerPass.php
-
-		-
-			rawMessage: '''
 				Access to constant on deprecated interface Webauthn\Bundle\Repository\PublicKeyCredentialSourceRepositoryInterface:
 				since 5.3, use CredentialRecordRepositoryInterface instead. Will be removed in 6.0.
 			'''
@@ -266,33 +257,6 @@ parameters:
 			identifier: instanceof.deprecatedClass
 			count: 1
 			path: ../src/webauthn/src/CeremonyStep/CeremonyStepManager.php
-
-		-
-			rawMessage: '''
-				Call to method __construct() of deprecated class Webauthn\CeremonyStep\CheckOrigin:
-				since 5.2.0 and will be removed in 6.0.0. Will be replaced by CheckAllowedOrigins
-			'''
-			identifier: method.deprecatedClass
-			count: 1
-			path: ../src/webauthn/src/CeremonyStep/CeremonyStepManagerFactory.php
-
-		-
-			rawMessage: '''
-				Instantiation of deprecated class Webauthn\CeremonyStep\CheckOrigin:
-				since 5.2.0 and will be removed in 6.0.0. Will be replaced by CheckAllowedOrigins
-			'''
-			identifier: new.deprecatedClass
-			count: 1
-			path: ../src/webauthn/src/CeremonyStep/CeremonyStepManagerFactory.php
-
-		-
-			rawMessage: '''
-				Return type of method Webauthn\CeremonyStep\CeremonyStepManagerFactory::buildOriginCheck() has typehint with deprecated class Webauthn\CeremonyStep\CheckOrigin:
-				since 5.2.0 and will be removed in 6.0.0. Will be replaced by CheckAllowedOrigins
-			'''
-			identifier: return.deprecatedClass
-			count: 1
-			path: ../src/webauthn/src/CeremonyStep/CeremonyStepManagerFactory.php
 
 		-
 			rawMessage: '''

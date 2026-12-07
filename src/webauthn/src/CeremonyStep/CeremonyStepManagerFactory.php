@@ -46,11 +46,6 @@ final class CeremonyStepManagerFactory implements CanDispatchEvents
     /**
      * @var string[]
      */
-    private null|array $securedRelyingPartyId = null;
-
-    /**
-     * @var string[]
-     */
     private null|array $allowedOrigins = null;
 
     private bool $allowSubdomains = false;
@@ -88,17 +83,8 @@ final class CeremonyStepManagerFactory implements CanDispatchEvents
     }
 
     /**
-     * @deprecated since 5.2.0 and will be removed in 6.0.0. Use setAllowedOrigins instead.
-     * @param string[] $securedRelyingPartyId
-     */
-    public function setSecuredRelyingPartyId(array $securedRelyingPartyId): void
-    {
-        $this->securedRelyingPartyId = $securedRelyingPartyId;
-    }
-
-    /**
-     * Without allowed origins, the ceremonies check the origin with {@see CheckOrigin}, which triggers a deprecation for
-     * any origin other than an HTTPS origin on the host of the request: 6.0.0 only accepts that one in that case.
+     * Without allowed origins, the ceremonies only accept an HTTPS origin on the host of the request
+     * ({@see CheckSameOrigin}).
      *
      * @param string[] $allowedOrigins
      */
@@ -287,31 +273,23 @@ final class CeremonyStepManagerFactory implements CanDispatchEvents
     }
 
     /**
-     * The allowed origins passed to the ceremony take precedence over those of the factory. Without any, the origin is
-     * checked with {@see CheckOrigin}, which 6.0.0 replaces with {@see CheckSameOrigin}.
+     * The allowed origins passed to the ceremony take precedence over those of the factory. Without any, only an HTTPS
+     * origin on the host of the request is accepted.
      *
      * @param null|string[] $allowedOriginsOverride
      */
     private function buildOriginCheck(
         ?array $allowedOriginsOverride,
         bool $allowSubdomainsOverride,
-    ): CheckOrigin|CheckAllowedOrigins {
+    ): CheckSameOrigin|CheckAllowedOrigins {
         if ($allowedOriginsOverride !== null) {
-            return new CheckAllowedOrigins(
-                $allowedOriginsOverride,
-                $allowSubdomainsOverride,
-                $this->securedRelyingPartyId ?? [],
-            );
+            return new CheckAllowedOrigins($allowedOriginsOverride, $allowSubdomainsOverride);
         }
 
         if ($this->allowedOrigins === null) {
-            return new CheckOrigin($this->securedRelyingPartyId ?? []);
+            return new CheckSameOrigin();
         }
 
-        return new CheckAllowedOrigins(
-            $this->allowedOrigins,
-            $this->allowSubdomains,
-            $this->securedRelyingPartyId ?? [],
-        );
+        return new CheckAllowedOrigins($this->allowedOrigins, $this->allowSubdomains);
     }
 }
