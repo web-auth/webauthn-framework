@@ -117,7 +117,6 @@ final class ClientExtensionsOverrideTest extends KernelTestCase
             new PublicKeyCredentialCreationOptionsFactory([
                 'profile' => [
                     'rp' => [
-                        'name' => 'Example',
                         'id' => 'example.com',
                     ],
                     'challenge_length' => 32,

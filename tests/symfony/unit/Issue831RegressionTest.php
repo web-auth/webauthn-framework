@@ -123,14 +123,13 @@ final class Issue831RegressionTest extends TestCase
     }
 
     /**
-     * @return array<string, array{rp: array{name: string, id: ?string}, challenge_length: int, attestation_conveyance: ?string, authenticator_selection_criteria: array{authenticator_attachment: ?string, user_verification: ?string, resident_key: ?string}, public_key_credential_parameters: list<int>, extensions: array<string, mixed>, conditional_create: bool}>
+     * @return array<string, array{rp: array{id: ?string}, challenge_length: int, attestation_conveyance: ?string, authenticator_selection_criteria: array{authenticator_attachment: ?string, user_verification: ?string, resident_key: ?string}, public_key_credential_parameters: list<int>, extensions: array<string, mixed>, conditional_create: bool}>
      */
     private function profiles(bool $conditionalCreate): array
     {
         return [
             'default' => [
                 'rp' => [
-                    'name' => 'Test RP',
                     'id' => null,
                 ],
                 'challenge_length' => 32,

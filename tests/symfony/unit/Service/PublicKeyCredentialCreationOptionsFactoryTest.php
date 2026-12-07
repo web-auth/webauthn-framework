@@ -76,7 +76,6 @@ final class PublicKeyCredentialCreationOptionsFactoryTest extends TestCase
         return new PublicKeyCredentialCreationOptionsFactory([
             'strict' => [
                 'rp' => [
-                    'name' => 'Example',
                     'id' => 'example.com',
                 ],
                 'challenge_length' => 32,
