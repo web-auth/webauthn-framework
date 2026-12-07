@@ -17,12 +17,11 @@ final readonly class PublicKeyCredentialUserEntityRepository implements PublicKe
     public function __construct(
         private CacheItemPoolInterface $cacheItemPool
     ) {
-        $this->saveUserEntity(User::create('admin', 'foo', 'Foo BAR (-_-)', null, ['ROLE_ADMIN', 'ROLE_USER']));
+        $this->saveUserEntity(User::create('admin', 'foo', 'Foo BAR (-_-)', ['ROLE_ADMIN', 'ROLE_USER']));
         $this->saveUserEntity(User::create(
             'XY5nn3p_6olTLjoB2Jbb',
             '929fba2f-2361-4bc6-a917-bb76aa14c7f9',
             'Bennie Moneypenny',
-            null,
             ['ROLE_ADMIN', 'ROLE_USER']
         ));
     }

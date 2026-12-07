@@ -79,8 +79,6 @@ final class PackedAttestationStatementTest extends AbstractTestCase
         static::assertTrue($authenticatorData->isUserPresent());
         static::assertFalse($authenticatorData->isUserVerified());
         static::assertTrue($authenticatorData->hasAttestedCredentialData());
-        static::assertSame(0, $authenticatorData->getReservedForFutureUse1());
-        static::assertSame(0, $authenticatorData->getReservedForFutureUse2());
         static::assertSame(124, $authenticatorData->signCount);
         static::assertInstanceOf(AttestedCredentialData::class, $authenticatorData->attestedCredentialData);
         static::assertFalse($authenticatorData->hasExtensions());
@@ -147,8 +145,6 @@ final class PackedAttestationStatementTest extends AbstractTestCase
         static::assertTrue($authenticatorData->isUserPresent());
         static::assertTrue($authenticatorData->isUserVerified());
         static::assertTrue($authenticatorData->hasAttestedCredentialData());
-        static::assertSame(0, $authenticatorData->getReservedForFutureUse1());
-        static::assertSame(0, $authenticatorData->getReservedForFutureUse2());
         static::assertSame(1_548_688_135, $authenticatorData->signCount);
         static::assertInstanceOf(AttestedCredentialData::class, $authenticatorData->attestedCredentialData);
         static::assertFalse($authenticatorData->hasExtensions());
@@ -206,8 +202,6 @@ final class PackedAttestationStatementTest extends AbstractTestCase
         static::assertTrue($authenticatorData->isUserPresent());
         static::assertFalse($authenticatorData->isUserVerified());
         static::assertTrue($authenticatorData->hasAttestedCredentialData());
-        static::assertSame(0, $authenticatorData->getReservedForFutureUse1());
-        static::assertSame(0, $authenticatorData->getReservedForFutureUse2());
         static::assertSame(105, $authenticatorData->signCount);
         static::assertInstanceOf(AttestedCredentialData::class, $authenticatorData->attestedCredentialData);
         static::assertFalse($authenticatorData->hasExtensions());

@@ -127,7 +127,6 @@ final class OptionsScopeTest extends WebauthnTestCase
             $userEntity->name,
             $userEntity->id,
             $userEntity->displayName,
-            null,
             ['ROLE_ADMIN', 'ROLE_USER']
         );
         $token = new WebauthnToken(
