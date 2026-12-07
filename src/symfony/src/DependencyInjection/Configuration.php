@@ -87,33 +87,6 @@ final readonly class Configuration implements ConfigurationInterface
             ->defaultValue(DummyPublicKeyCredentialUserEntityRepository::class)
             ->info('This repository is responsible of the user storage')
             ->end()
-            ->arrayNode('allowed_origins')
-            ->setDeprecated(
-                'web-auth/webauthn-symfony-bundle',
-                '5.4.0',
-                'The "%node%" YAML node is deprecated and will be removed in 6.0. Call "WebauthnAttestationVerifier::withAllowedOrigins(...)" / "WebauthnAssertionVerifier::withAllowedOrigins(...)" on the helper instead. Multi-origin apps can spread a Symfony parameter into the call. Without allowed origins, 5.x accepts the Relying Party ID and its subdomains, with a deprecation for any origin other than the host of the request; 6.0 only accepts an HTTPS origin on the host of the request, so single-origin apps can omit the call. The origins published on "/.well-known/webauthn" move to "webauthn.related_origins.origins".'
-            )
-            ->info(
-                'Origins accepted for every ceremony. Security: origins sharing a Relying Party ID rarely share a trust level, and any response produced on any entry of this list is accepted for any ceremony. List only the origins that share the trust level of the endpoint, and prefer several narrow lists (per controller, or per verifier through the helpers) over a single broad one. See webauthn.ceremony_origin_pinning to also require the response to come from the origin the ceremony was started on.'
-            )
-            ->treatFalseLike([])
-            ->treatTrueLike([])
-            ->treatNullLike([])
-            ->useAttributeAsKey('name')
-            ->scalarPrototype()
-            ->end()
-            ->end()
-            ->booleanNode('allow_subdomains')
-            ->setDeprecated(
-                'web-auth/webauthn-symfony-bundle',
-                '5.4.0',
-                'The "%node%" YAML node is deprecated and will be removed in 6.0. Call "WebauthnAttestationVerifier::withAllowSubdomains()" / "WebauthnAssertionVerifier::withAllowSubdomains()" on the helper instead.'
-            )
-            ->info(
-                'Accept any subdomain of every allowed origin. Security: MUST stay false whenever a subdomain can be controlled by a third party (customer-provisioned hostnames, user content, staging hosts), since an assertion obtained on such a subdomain would then be accepted on the high-trust origin.'
-            )
-            ->defaultFalse()
-            ->end()
             ->booleanNode('ceremony_origin_pinning')
             ->info(
                 'For ordinary WebAuthn, require the response origin to match the origin of the HTTP options request in addition to the allow list.'
@@ -148,19 +121,6 @@ final readonly class Configuration implements ConfigurationInterface
                 'Warns when the published origins resolve to more than 5 distinct eTLD+1 labels: clients silently ignore the extra ones. Set to false to opt out of the check.'
             )
             ->end()
-            ->end()
-            ->end()
-            ->arrayNode('secured_rp_ids')
-            ->setDeprecated(
-                'web-auth/webauthn-symfony-bundle',
-                '5.2.0',
-                'The "secured_rp_ids" node is deprecated. Please use "allowed_origins" and "allow_subdomains" instead.'
-            )
-            ->treatFalseLike(null)
-            ->treatTrueLike(null)
-            ->treatNullLike(null)
-            ->useAttributeAsKey('name')
-            ->scalarPrototype()
             ->end()
             ->end()
             ->scalarNode('counter_checker')
@@ -527,7 +487,7 @@ final readonly class Configuration implements ConfigurationInterface
             ->end()
             ->arrayNode('allowed_origins')
             ->info(
-                'Origins accepted by this controller only. Overrides the global "webauthn.allowed_origins" list. Security: list only the origins that share the trust level of this endpoint, so that a response produced on a lower-trust origin of the global list cannot be replayed here.'
+                'Origins accepted by this controller only. Without any, the controller only accepts an HTTPS origin on the host of the request. Security: list only the origins that share the trust level of this endpoint, so that a response produced on a lower-trust origin cannot be replayed here.'
             )
             ->treatFalseLike([])
             ->treatTrueLike([])
@@ -541,19 +501,6 @@ final readonly class Configuration implements ConfigurationInterface
                 'Accept any subdomain of this controller allowed origins. Security: MUST stay false whenever a subdomain can be controlled by a third party.'
             )
             ->defaultFalse()
-            ->end()
-            ->arrayNode('secured_rp_ids')
-            ->setDeprecated(
-                'web-auth/webauthn-symfony-bundle',
-                '5.2.0',
-                'The "secured_rp_ids" node is deprecated. Please use "allowed_origins" and "allow_subdomains" instead.'
-            )
-            ->treatFalseLike([])
-            ->treatTrueLike([])
-            ->treatNullLike([])
-            ->useAttributeAsKey('name')
-            ->scalarPrototype()
-            ->end()
             ->end()
             ->end()
             ->end()
@@ -601,7 +548,7 @@ final readonly class Configuration implements ConfigurationInterface
             ->end()
             ->arrayNode('allowed_origins')
             ->info(
-                'Origins accepted by this controller only. Overrides the global "webauthn.allowed_origins" list. Security: list only the origins that share the trust level of this endpoint, so that a response produced on a lower-trust origin of the global list cannot be replayed here.'
+                'Origins accepted by this controller only. Without any, the controller only accepts an HTTPS origin on the host of the request. Security: list only the origins that share the trust level of this endpoint, so that a response produced on a lower-trust origin cannot be replayed here.'
             )
             ->treatFalseLike([])
             ->treatTrueLike([])
@@ -615,19 +562,6 @@ final readonly class Configuration implements ConfigurationInterface
                 'Accept any subdomain of this controller allowed origins. Security: MUST stay false whenever a subdomain can be controlled by a third party.'
             )
             ->defaultFalse()
-            ->end()
-            ->arrayNode('secured_rp_ids')
-            ->setDeprecated(
-                'web-auth/webauthn-symfony-bundle',
-                '5.2.0',
-                'The "secured_rp_ids" node is deprecated. Please use "allowed_origins" and "allow_subdomains" instead.'
-            )
-            ->treatFalseLike([])
-            ->treatTrueLike([])
-            ->treatNullLike([])
-            ->useAttributeAsKey('name')
-            ->scalarPrototype()
-            ->end()
             ->end()
             ->end()
             ->end()

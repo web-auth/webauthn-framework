@@ -41,8 +41,6 @@ final class CeremonyStepManagerFactoryCompilerPass implements CompilerPassInterf
         $this->setEnterpriseAttestationTrustAnchors($container, $definition);
         $this->setAlgorithmManager($container, $definition);
         $this->enableTopOriginValidator($container, $definition);
-        $this->setSecuredRelyingPartyId($container, $definition);
-        $this->setAllowedOrigins($container, $definition);
         $this->registerRelatedOriginsEndpoint($container);
     }
 
@@ -144,38 +142,6 @@ final class CeremonyStepManagerFactoryCompilerPass implements CompilerPassInterf
         }
 
         $definition->addMethodCall('setAlgorithmManager', [new Reference('webauthn.cose.algorithm.manager')]);
-    }
-
-    /**
-     * @deprecated Will be removed in 6.0.0
-     */
-    private function setSecuredRelyingPartyId(ContainerBuilder $container, Definition $definition): void
-    {
-        if (! $container->hasParameter('webauthn.secured_relying_party_ids')) {
-            return;
-        }
-
-        $definition->addMethodCall('setSecuredRelyingPartyId', [
-            $container->getParameter('webauthn.secured_relying_party_ids'),
-        ]);
-    }
-
-    private function setAllowedOrigins(ContainerBuilder $container, Definition $definition): void
-    {
-        if (! $container->hasParameter('webauthn.allowed_origins') || $container->getParameter(
-            'webauthn.allow_subdomains'
-        ) === null) {
-            return;
-        }
-        $allowedOrigins = $container->getParameter('webauthn.allowed_origins');
-        if (! is_array($allowedOrigins) || count($allowedOrigins) === 0) {
-            return;
-        }
-
-        $definition->addMethodCall('setAllowedOrigins', [
-            $container->getParameter('webauthn.allowed_origins'),
-            $container->getParameter('webauthn.allow_subdomains'),
-        ]);
     }
 
     /**

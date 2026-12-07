@@ -159,6 +159,7 @@ final class SecuredAreaTest extends WebauthnTestCase
         // Given
         $client = static::createClient([], [
             'HTTPS' => 'on',
+            'HTTP_HOST' => 'webauthn.spomky-labs.com',
         ]);
         $client->disableReboot();
         $userEntityRepository = static::getContainer()->get(PublicKeyCredentialUserEntityRepository::class);
