@@ -99,20 +99,12 @@ class WebauthnCollector extends DataCollector implements EventSubscriberInterfac
     public static function getSubscribedEvents(): array
     {
         return [
-            PublicKeyCredentialCreationOptionsCreatedEvent::class => ['addPublicKeyCredentialCreationOptions'],
-            PublicKeyCredentialRequestOptionsCreatedEvent::class => ['addPublicKeyCredentialRequestOptions'],
-            AuthenticatorAttestationResponseValidationSucceededEvent::class => [
-                'addAuthenticatorAttestationResponseValidationSucceeded',
-            ],
-            AuthenticatorAttestationResponseValidationFailedEvent::class => [
-                'addAuthenticatorAttestationResponseValidationFailed',
-            ],
-            AuthenticatorAssertionResponseValidationSucceededEvent::class => [
-                'addAuthenticatorAssertionResponseValidationSucceeded',
-            ],
-            AuthenticatorAssertionResponseValidationFailedEvent::class => [
-                'addAuthenticatorAssertionResponseValidationFailed',
-            ],
+            PublicKeyCredentialCreationOptionsCreatedEvent::class => 'addPublicKeyCredentialCreationOptions',
+            PublicKeyCredentialRequestOptionsCreatedEvent::class => 'addPublicKeyCredentialRequestOptions',
+            AuthenticatorAttestationResponseValidationSucceededEvent::class => 'addAuthenticatorAttestationResponseValidationSucceeded',
+            AuthenticatorAttestationResponseValidationFailedEvent::class => 'addAuthenticatorAttestationResponseValidationFailed',
+            AuthenticatorAssertionResponseValidationSucceededEvent::class => 'addAuthenticatorAssertionResponseValidationSucceeded',
+            AuthenticatorAssertionResponseValidationFailedEvent::class => 'addAuthenticatorAssertionResponseValidationFailed',
         ];
     }
 

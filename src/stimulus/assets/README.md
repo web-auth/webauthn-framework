@@ -4,6 +4,9 @@ WebAuthn Stimulus controllers for passwordless authentication in web application
 
 This package provides ready-to-use [Stimulus](https://stimulus.hotwired.dev/) controllers for implementing WebAuthn/FIDO2 authentication (passkeys) in your web applications. It wraps [@simplewebauthn/browser](https://simplewebauthn.dev/) to provide an easy-to-use interface for credential registration and authentication.
 
+The full documentation, with the Symfony integration, is at
+[docs.spomky-labs.com/webauthn](https://docs.spomky-labs.com/webauthn/latest/symfony-ux/installation/).
+
 ## Features
 
 - 🔐 **Passwordless authentication** with WebAuthn/FIDO2
@@ -104,7 +107,8 @@ Handles new credential registration (user sign-up).
 
 ### 3. Legacy Controller (`controller.js`)
 
-Combined controller for backward compatibility. Handles both registration and authentication.
+Combined controller for backward compatibility. Handles both registration and authentication. Its values are
+described in the [Symfony UX documentation](https://docs.spomky-labs.com/webauthn/latest/symfony-ux/user-authentication/).
 
 ```html
 <form data-controller="webauthn">
@@ -154,12 +158,13 @@ await dispatchSignals(serverResponse);
 
 ### Common Values (all controllers)
 
-| Value                | Type    | Description                    | Default  |
-| -------------------- | ------- | ------------------------------ | -------- |
-| `optionsUrl`         | String  | URL to fetch options from      | Required |
-| `resultUrl`          | String  | URL to send result to          | Required |
-| `submitViaForm`      | Boolean | Submit via form instead of API | `false`  |
-| `successRedirectUri` | String  | Redirect URL after success     | -        |
+| Value                | Type    | Description                         | Default                                               |
+| -------------------- | ------- | ----------------------------------- | ----------------------------------------------------- |
+| `optionsUrl`         | String  | URL to fetch options from           | `/authentication/options`, `/registration/options`    |
+| `resultUrl`          | String  | URL to send result to               | `/authentication/verify`, `/registration/verify`      |
+| `submitViaForm`      | Boolean | Submit via form instead of API      | `false`                                               |
+| `successRedirectUri` | String  | Redirect URL after success          | -                                                     |
+| `requestHeaders`     | Object  | Headers of the two `fetch` requests | `Content-Type` and `Accept` set to `application/json` |
 
 ### Authentication-specific Values
 
@@ -303,7 +308,7 @@ Install the package and register the controllers yourself — see [Usage with Mo
 
 > **Deprecated since 5.3.x — removed in 6.0.0.** The PHP wrapper `web-auth/webauthn-stimulus` is no longer needed: this npm package is the canonical and only maintained source going forward. New projects should not install it; existing projects should migrate to `importmap:require` (or `npm install`) plus the JS-side `app.register(...)` shown above before upgrading to 6.0.0.
 
-For more context and migration steps, see the [project documentation](https://webauthn-doc.spomky-labs.com/).
+For more context and migration steps, see the [migration guide](https://docs.spomky-labs.com/webauthn/latest/migration/from-v5.x-to-v6.0/).
 
 ## Browser Support
 
