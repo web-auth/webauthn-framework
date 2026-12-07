@@ -30,32 +30,41 @@ Usage
 
 *To be written*
 
-The main usage of Symfony UX Webauthn is to use its Stimulus controller to perform Webauthn ceremonies:
+The main usage of Symfony UX Webauthn is to use its Stimulus controllers to perform Webauthn ceremonies. The combined
+``webauthn`` controller is removed in 6.0.0: use the ``registration`` and ``authentication`` controllers.
 
 ## Registration
 
 .. code-block:: twig
 
-    <form {{ stimulus_controller('@web-auth/webauthn-stimulus/webauthn') }}>
-        <input name="username" required type="text" placeholder="Username">
+    <form
+        {{ stimulus_controller('@web-auth/webauthn-stimulus/registration', {
+            optionsUrl: '/register/options',
+            resultUrl: '/register'
+        }) }}
+        {{ stimulus_action('@web-auth/webauthn-stimulus/registration', 'register', 'submit') }}
+    >
+        <input name="username" required type="text" placeholder="Username" {{ stimulus_target('@web-auth/webauthn-stimulus/registration', 'username') }}>
         <label for="username">Username</label>
-        <input name="displayName" required type="text" placeholder="Display Name">
+        <input name="displayName" required type="text" placeholder="Display Name" {{ stimulus_target('@web-auth/webauthn-stimulus/registration', 'displayName') }}>
         <label for="displayName">Display Name</label>
-        <button type="submit" {{ stimulus_action('@web-auth/webauthn-stimulus/webauthn', 'signup') }}>
-            Sign up
-        </button>
+        <button type="submit">Sign up</button>
     </form>
 
 ## Login
 
 .. code-block:: twig
 
-    <form {{ stimulus_controller('@web-auth/webauthn-stimulus/webauthn') }}>
-        <input name="username" required type="text" placeholder="Username">
+    <form
+        {{ stimulus_controller('@web-auth/webauthn-stimulus/authentication', {
+            optionsUrl: '/login/options',
+            resultUrl: '/login'
+        }) }}
+        {{ stimulus_action('@web-auth/webauthn-stimulus/authentication', 'authenticate', 'submit') }}
+    >
+        <input name="username" required type="text" placeholder="Username" {{ stimulus_target('@web-auth/webauthn-stimulus/authentication', 'username') }}>
         <label for="username">Username</label>
-        <button type="submit" {{ stimulus_action('@web-auth/webauthn-stimulus/webauthn', 'signin') }}>
-            Sign in
-        </button>
+        <button type="submit">Sign in</button>
     </form>
 
 Backward Compatibility promise
