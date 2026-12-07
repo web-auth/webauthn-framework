@@ -101,7 +101,6 @@ final class WebauthnFactoryFirewallProviderTest extends TestCase
             'success.handler.id',
             'failure.handler.id',
             'firewall.config.id',
-            null,
             'assertion.validator.id',
             'attestation.validator.id',
         );

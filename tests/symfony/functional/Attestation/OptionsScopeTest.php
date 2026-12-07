@@ -116,8 +116,6 @@ final class OptionsScopeTest extends WebauthnTestCase
             ),
             true,
             true,
-            0,
-            0,
             100,
             null,
             $firewallName,

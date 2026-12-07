@@ -28,23 +28,15 @@ final readonly class AttestationControllerFactory
     public function createRequestController(
         PublicKeyCredentialCreationOptionsBuilder $optionsBuilder,
         UserEntityGuesser $userEntityGuesser,
-        null|OptionsStorage $optionStorage,
         CreationOptionsHandler $creationOptionsHandler,
         FailureHandler|AuthenticationFailureHandlerInterface $failureHandler,
         bool $hideExistingExcludedCredentials = false,
         ?string $optionsScope = null,
     ): AttestationRequestController {
-        if ($optionStorage !== null) {
-            trigger_deprecation(
-                'web-auth/webauthn-lib',
-                '5.2.0',
-                'The parameter "$optionStorage" is deprecated since 5.2.0 and will be removed in 6.0.0. Please set "null" and use the global option storage instead.'
-            );
-        }
         return new AttestationRequestController(
             $optionsBuilder,
             $userEntityGuesser,
-            $optionStorage ?? $this->optionStorage,
+            $this->optionStorage,
             $creationOptionsHandler,
             $failureHandler,
             $hideExistingExcludedCredentials,
@@ -53,24 +45,16 @@ final readonly class AttestationControllerFactory
     }
 
     public function createResponseController(
-        null|OptionsStorage $optionStorage,
         SuccessHandler $successHandler,
         FailureHandler|AuthenticationFailureHandlerInterface $failureHandler,
         null|AuthenticatorAttestationResponseValidator $attestationResponseValidator = null,
         ?string $optionsScope = null,
     ): AttestationResponseController {
-        if ($optionStorage !== null) {
-            trigger_deprecation(
-                'web-auth/webauthn-lib',
-                '5.2.0',
-                'The parameter "$optionStorage" is deprecated since 5.2.0 and will be removed in 6.0.0. Please set "null" and use the global option storage instead.'
-            );
-        }
         return new AttestationResponseController(
             $this->serializer,
             $attestationResponseValidator ?? $this->attestationResponseValidator,
             $this->publicKeyCredentialSourceRepository,
-            $optionStorage ?? $this->optionStorage,
+            $this->optionStorage,
             $successHandler,
             $failureHandler,
             $optionsScope,

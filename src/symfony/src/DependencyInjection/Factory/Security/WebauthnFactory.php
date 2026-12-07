@@ -111,14 +111,6 @@ final readonly class WebauthnFactory implements FirewallListenerFactoryInterface
             ->scalarNode('user_provider')
             ->defaultNull()
             ->end()
-            ->scalarNode('options_storage')
-            ->setDeprecated(
-                'web-auth/webauthn-symfony-bundle',
-                '5.2.0',
-                'The child node "%node%" at path "%path%" is deprecated. Please use the root option "options_storage" instead.'
-            )
-            ->defaultNull()
-            ->end()
             ->scalarNode('success_handler')
             ->defaultValue(self::DEFAULT_SUCCESS_HANDLER_SERVICE)
             ->end()
@@ -215,7 +207,7 @@ final readonly class WebauthnFactory implements FirewallListenerFactoryInterface
     /**
      * Creates the authenticator service(s) for the provided configuration.
      *
-     * @param array{secured_rp_ids: array<string>, success_handler: string, failure_handler: string, options_storage: string|null, authentication: array{enabled: bool, profile: string, options_builder: string|null, options_handler: string, routes: array{host: string|null, options_method: string, options_path: string, result_method: string, result_path: string|null}}, registration: array{enabled: bool, profile: string, options_builder: string|null, options_handler: string, hide_existing_credentials: bool, routes: array{host: string|null, options_method: string, options_path: string, result_method: string, result_path: string|null}}} $config
+     * @param array{secured_rp_ids: array<string>, success_handler: string, failure_handler: string, authentication: array{enabled: bool, profile: string, options_builder: string|null, options_handler: string, routes: array{host: string|null, options_method: string, options_path: string, result_method: string, result_path: string|null}}, registration: array{enabled: bool, profile: string, options_builder: string|null, options_handler: string, hide_existing_credentials: bool, routes: array{host: string|null, options_method: string, options_path: string, result_method: string, result_path: string|null}}} $config
      * @return string The authenticator service ID to be used by the firewall
      */
     public function createAuthenticator(
@@ -248,7 +240,6 @@ final readonly class WebauthnFactory implements FirewallListenerFactoryInterface
             $config['success_handler'],
             $config['failure_handler'],
             $firewallConfigId,
-            $config['options_storage'],
             $authenticatorAssertionResponseValidatorId,
             $authenticatorAttestationResponseValidatorId
         );
@@ -272,7 +263,6 @@ final readonly class WebauthnFactory implements FirewallListenerFactoryInterface
         string $successHandlerId,
         string $failureHandlerId,
         string $firewallConfigId,
-        null|string $optionsStorageId,
         string $authenticatorAssertionResponseValidatorId,
         string $authenticatorAttestationResponseValidatorId
     ): string {
@@ -283,7 +273,7 @@ final readonly class WebauthnFactory implements FirewallListenerFactoryInterface
             ->replaceArgument(1, new Reference($userProviderId))
             ->replaceArgument(2, new Reference($successHandlerId))
             ->replaceArgument(3, new Reference($failureHandlerId))
-            ->replaceArgument(4, new Reference($optionsStorageId ?? OptionsStorage::class))
+            ->replaceArgument(4, new Reference(OptionsStorage::class))
             ->replaceArgument(8, new Reference($authenticatorAssertionResponseValidatorId))
             ->replaceArgument(9, new Reference($authenticatorAttestationResponseValidatorId))
             ->replaceArgument(10, self::getOptionsScope($firewallName))
@@ -293,7 +283,7 @@ final readonly class WebauthnFactory implements FirewallListenerFactoryInterface
     }
 
     /**
-     * @param array{options_storage: string|null, failure_handler: string, authentication: array{enabled: bool, profile: string, options_builder: string|null, options_handler: string, routes: array{host: string|null, options_method: string, options_path: string, result_method: string, result_path: string|null}}} $config
+     * @param array{failure_handler: string, authentication: array{enabled: bool, profile: string, options_builder: string|null, options_handler: string, routes: array{host: string|null, options_method: string, options_path: string, result_method: string, result_path: string|null}}} $config
      */
     private function createAssertionControllersAndRoutes(
         ContainerBuilder $container,
@@ -312,7 +302,6 @@ final readonly class WebauthnFactory implements FirewallListenerFactoryInterface
             $config['authentication']['routes']['options_path'],
             $config['authentication']['routes']['host'],
             $optionsBuilderId,
-            $config['options_storage'],
             $config['authentication']['options_handler'],
             $config['failure_handler'],
         );
@@ -329,7 +318,7 @@ final readonly class WebauthnFactory implements FirewallListenerFactoryInterface
     }
 
     /**
-     * @param array{options_storage: string|null, failure_handler: string, registration: array{enabled: bool, profile: string, options_builder: string|null, options_handler: string, hide_existing_credentials: bool, routes: array{host: string|null, options_method: string, options_path: string, result_method: string, result_path: string|null}}} $config
+     * @param array{failure_handler: string, registration: array{enabled: bool, profile: string, options_builder: string|null, options_handler: string, hide_existing_credentials: bool, routes: array{host: string|null, options_method: string, options_path: string, result_method: string, result_path: string|null}}} $config
      */
     private function createAttestationControllersAndRoutes(
         ContainerBuilder $container,
@@ -348,7 +337,6 @@ final readonly class WebauthnFactory implements FirewallListenerFactoryInterface
             $config['registration']['routes']['options_path'],
             $config['registration']['routes']['host'],
             $optionsBuilderId,
-            $config['options_storage'],
             $config['registration']['options_handler'],
             $config['failure_handler'],
             $config['registration']['hide_existing_credentials'],
@@ -372,7 +360,6 @@ final readonly class WebauthnFactory implements FirewallListenerFactoryInterface
         string $path,
         ?string $host,
         string $optionsBuilderId,
-        null|string $optionsStorageId,
         string $optionsHandlerId,
         string $failureHandlerId,
     ): void {
@@ -380,7 +367,6 @@ final readonly class WebauthnFactory implements FirewallListenerFactoryInterface
             ->setFactory([new Reference(AssertionControllerFactory::class), 'createRequestController'])
             ->setArguments([
                 new Reference($optionsBuilderId),
-                new Reference($optionsStorageId ?? OptionsStorage::class),
                 new Reference($optionsHandlerId),
                 new Reference($failureHandlerId),
                 self::getOptionsScope($firewallName),
@@ -404,7 +390,6 @@ final readonly class WebauthnFactory implements FirewallListenerFactoryInterface
         string $path,
         ?string $host,
         string $optionsBuilderId,
-        null|string $optionsStorageId,
         string $optionsHandlerId,
         string $failureHandlerId,
         bool $hideExistingCredentials,
@@ -414,7 +399,6 @@ final readonly class WebauthnFactory implements FirewallListenerFactoryInterface
             ->setArguments([
                 new Reference($optionsBuilderId),
                 new Reference(RequestBodyUserEntityGuesser::class),
-                new Reference($optionsStorageId ?? OptionsStorage::class),
                 new Reference($optionsHandlerId),
                 new Reference($failureHandlerId),
                 $hideExistingCredentials,

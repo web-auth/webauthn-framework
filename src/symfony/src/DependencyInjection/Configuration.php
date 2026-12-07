@@ -286,9 +286,7 @@ final readonly class Configuration implements ConfigurationInterface
         /** @noRector Rector\DeadCode\Rector\Assign\RemoveUnusedVariableAssignRector */
         $defaultCreationProfiles = [
             'default' => [
-                'rp' => [
-                    'name' => '',
-                ],
+                'rp' => [],
             ],
         ];
         $rootNode->children()
@@ -308,22 +306,6 @@ final readonly class Configuration implements ConfigurationInterface
             ->arrayNode('rp')
             ->children()
             ->scalarNode('id')
-            ->defaultNull()
-            ->end()
-            ->scalarNode('name')
-            ->setDeprecated(
-                'web-auth/webauthn-symfony-bundle',
-                '5.3.0',
-                'The child node "%node%" at path "%path%" is deprecated and will be removed in the next major release.'
-            )
-            ->defaultValue('')
-            ->end()
-            ->scalarNode('icon')
-            ->setDeprecated(
-                'web-auth/webauthn-symfony-bundle',
-                '5.1.0',
-                'The child node "%node%" at path "%path%" is deprecated and has no effect.'
-            )
             ->defaultNull()
             ->end()
             ->end()
@@ -522,15 +504,6 @@ final readonly class Configuration implements ConfigurationInterface
             )
             ->defaultFalse()
             ->end()
-            ->scalarNode('options_storage')
-            ->setDeprecated(
-                'web-auth/webauthn-symfony-bundle',
-                '5.2.0',
-                'The child node "%node%" at path "%path%" is deprecated. Please use the root option "options_storage" instead.'
-            )
-            ->defaultNull()
-            ->info('Service responsible of the options/user entity storage during the ceremony')
-            ->end()
             ->scalarNode('success_handler')
             ->defaultValue(DefaultSuccessHandler::class)
             ->end()
@@ -604,15 +577,6 @@ final readonly class Configuration implements ConfigurationInterface
                 'When set, corresponds to the ID of the Public Key Credential Creation Builder. The profile-based ebuilder is ignored.'
             )
             ->defaultNull()
-            ->end()
-            ->scalarNode('options_storage')
-            ->setDeprecated(
-                'web-auth/webauthn-symfony-bundle',
-                '5.2.0',
-                'The child node "%node%" at path "%path%" is deprecated. Please use the root option "options_storage" instead.'
-            )
-            ->defaultNull()
-            ->info('Service responsible of the options/user entity storage during the ceremony')
             ->end()
             ->scalarNode('success_handler')
             ->defaultValue(DefaultSuccessHandler::class)

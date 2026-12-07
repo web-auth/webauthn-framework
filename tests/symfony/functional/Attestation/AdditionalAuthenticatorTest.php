@@ -199,8 +199,6 @@ final class AdditionalAuthenticatorTest extends WebauthnTestCase
             ),
             true,
             false,
-            0,
-            0,
             100,
             null,
             $firewallName,

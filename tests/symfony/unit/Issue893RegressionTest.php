@@ -30,7 +30,7 @@ final class Issue893RegressionTest extends TestCase
     #[Test]
     public function rpNameFallsBackToRpIdWhenNameIsEmpty(): void
     {
-        $factory = new PublicKeyCredentialCreationOptionsFactory($this->profiles(rpName: '', rpId: 'example.com'));
+        $factory = new PublicKeyCredentialCreationOptionsFactory($this->profiles('example.com'));
 
         $options = $factory->create('default', $this->userEntity());
 
@@ -43,26 +43,9 @@ final class Issue893RegressionTest extends TestCase
     }
 
     #[Test]
-    public function rpNameIsPreservedWhenExplicitlyConfigured(): void
-    {
-        $factory = new PublicKeyCredentialCreationOptionsFactory(
-            $this->profiles(rpName: 'My Application', rpId: 'example.com')
-        );
-
-        $options = $factory->create('default', $this->userEntity());
-
-        static::assertSame('My Application', $options->rp->name);
-        static::assertSame('example.com', $options->rp->id);
-        static::assertSame([
-            'id' => 'example.com',
-            'name' => 'My Application',
-        ], $this->normalizedRpEntity($options));
-    }
-
-    #[Test]
     public function rpNameFallbackProducesEmptyStringWhenRpIdIsAlsoNull(): void
     {
-        $factory = new PublicKeyCredentialCreationOptionsFactory($this->profiles(rpName: '', rpId: null));
+        $factory = new PublicKeyCredentialCreationOptionsFactory($this->profiles(null));
 
         $options = $factory->create('default', $this->userEntity());
 
@@ -97,14 +80,13 @@ final class Issue893RegressionTest extends TestCase
     }
 
     /**
-     * @return array<string, array{rp: array{name: string, id: ?string}, challenge_length: int, attestation_conveyance: ?string, authenticator_selection_criteria: array{authenticator_attachment: ?string, user_verification: ?string, resident_key: ?string}, public_key_credential_parameters: list<int>, extensions: array<string, mixed>, conditional_create: bool}>
+     * @return array<string, array{rp: array{id: ?string}, challenge_length: int, attestation_conveyance: ?string, authenticator_selection_criteria: array{authenticator_attachment: ?string, user_verification: ?string, resident_key: ?string}, public_key_credential_parameters: list<int>, extensions: array<string, mixed>, conditional_create: bool}>
      */
-    private function profiles(string $rpName, ?string $rpId): array
+    private function profiles(?string $rpId): array
     {
         return [
             'default' => [
                 'rp' => [
-                    'name' => $rpName,
                     'id' => $rpId,
                 ],
                 'challenge_length' => 32,
