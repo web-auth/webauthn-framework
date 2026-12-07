@@ -11,6 +11,9 @@ use Symfony\Component\Security\Core\Exception\AuthenticationException;
 use Symfony\Component\Security\Http\Authentication\AuthenticationFailureHandlerInterface;
 use Throwable;
 use Webauthn\Bundle\Security\Handler\FailureHandler as FailureHandlerInterface;
+use Webauthn\PublicKeyCredential;
+use Webauthn\PublicKeyCredentialOptions;
+use Webauthn\PublicKeyCredentialUserEntity;
 
 final class FailureHandler implements AuthenticationFailureHandlerInterface, FailureHandlerInterface
 {
@@ -19,8 +22,13 @@ final class FailureHandler implements AuthenticationFailureHandlerInterface, Fai
         return $this->onFailure($request, $exception);
     }
 
-    public function onFailure(Request $request, ?Throwable $exception = null): Response
-    {
+    public function onFailure(
+        Request $request,
+        ?Throwable $exception = null,
+        ?PublicKeyCredential $publicKeyCredential = null,
+        ?PublicKeyCredentialOptions $publicKeyCredentialOptions = null,
+        ?PublicKeyCredentialUserEntity $userEntity = null,
+    ): Response {
         $data = [
             'status' => 'error',
             'errorMessage' => $exception->getMessage(),
