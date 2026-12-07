@@ -12,7 +12,5 @@ Such releases will be considered as "pre-releases".
 
 ## Minor Release Support Matrix
 
-| Version | Supported          |
-|---------| ------------------ |
-| 5.3.x   | :white_check_mark: |
-| <5.3.x  | :x:                |
+The maintained versions, and until when each one receives bug and security fixes, are listed on the
+[roadmap](https://docs.spomky-labs.com/roadmap/#calendar).
