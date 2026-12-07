@@ -95,9 +95,9 @@ abstract class AbstractWebauthnVerifier implements CanLogData, CanDispatchEvents
     }
 
     /**
-     * Override the set of accepted origins for this single verification.
-     * Equivalent to the global `webauthn.allowed_origins` configuration but
-     * scoped to the current verifier instance: the underlying
+     * Set the accepted origins for this single verification. Without them,
+     * the verifier only accepts an HTTPS origin on the host of the request.
+     * The setting is scoped to the current verifier instance: the underlying
      * {@see \Webauthn\CeremonyStep\CeremonyStepManagerFactory} is asked to
      * produce a fresh {@see \Webauthn\CeremonyStep\CeremonyStepManager} that
      * uses these origins, without mutating the factory's global state.

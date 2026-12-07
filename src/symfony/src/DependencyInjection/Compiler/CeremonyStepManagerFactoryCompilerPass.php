@@ -41,8 +41,7 @@ final class CeremonyStepManagerFactoryCompilerPass implements CompilerPassInterf
         $this->setEnterpriseAttestationTrustAnchors($container, $definition);
         $this->setAlgorithmManager($container, $definition);
         $this->enableTopOriginValidator($container, $definition);
-        $this->setSecuredRelyingPartyId($container, $definition);
-        $this->setAllowedOrigins($container, $definition);
+        $this->registerRelatedOriginsEndpoint($container);
     }
 
     private function setAttestationStatementSupportManager(ContainerBuilder $container, Definition $definition): void
@@ -146,55 +145,39 @@ final class CeremonyStepManagerFactoryCompilerPass implements CompilerPassInterf
     }
 
     /**
-     * @deprecated Will be removed in 6.0.0
+     * The "/.well-known/webauthn" endpoint publishes "webauthn.related_origins.origins", independent from the origins
+     * the verifiers accept. Without any origin to publish, the endpoint is not served.
      */
-    private function setSecuredRelyingPartyId(ContainerBuilder $container, Definition $definition): void
-    {
-        if (! $container->hasParameter('webauthn.secured_relying_party_ids')) {
-            return;
-        }
-
-        $definition->addMethodCall('setSecuredRelyingPartyId', [
-            $container->getParameter('webauthn.secured_relying_party_ids'),
-        ]);
-    }
-
-    private function setAllowedOrigins(ContainerBuilder $container, Definition $definition): void
-    {
-        if (! $container->hasParameter('webauthn.allowed_origins') || $container->getParameter(
-            'webauthn.allow_subdomains'
-        ) === null) {
-            return;
-        }
-        $allowedOrigins = $container->getParameter('webauthn.allowed_origins');
-        if (! is_array($allowedOrigins) || count($allowedOrigins) === 0) {
-            return;
-        }
-
-        $definition->addMethodCall('setAllowedOrigins', [
-            $container->getParameter('webauthn.allowed_origins'),
-            $container->getParameter('webauthn.allow_subdomains'),
-        ]);
-        $this->createControllerDefinition($container, $allowedOrigins);
-    }
-
-    /**
-     * @param array<mixed> $allowedOrigins
-     */
-    private function createControllerDefinition(ContainerBuilder $container, array $allowedOrigins): void
+    private function registerRelatedOriginsEndpoint(ContainerBuilder $container): void
     {
         if (! $container->hasDefinition(Loader::class)) {
+            return;
+        }
+        $relatedOrigins = $this->getRelatedOrigins($container);
+        if (count($relatedOrigins) === 0) {
             return;
         }
 
         $controllerDefinition = $container->setDefinition(
             AllowedOriginsController::class,
-            new Definition(AllowedOriginsController::class, [$container->getParameter('webauthn.allowed_origins')])
+            new Definition(AllowedOriginsController::class, [$relatedOrigins])
         );
         $controllerDefinition->setPublic(true);
         $definition = $container->getDefinition(Loader::class);
         $definition->addMethodCall('add', ['/.well-known/webauthn', null, AllowedOriginsController::class, 'GET']);
-        $this->registerRelatedOriginsLabelLimitWarmer($container, $allowedOrigins);
+        $this->registerRelatedOriginsLabelLimitWarmer($container, $relatedOrigins);
+    }
+
+    /**
+     * @return array<mixed>
+     */
+    private function getRelatedOrigins(ContainerBuilder $container): array
+    {
+        $relatedOrigins = $container->hasParameter('webauthn.related_origins.origins')
+            ? $container->getParameter('webauthn.related_origins.origins')
+            : [];
+
+        return is_array($relatedOrigins) ? $relatedOrigins : [];
     }
 
     /**

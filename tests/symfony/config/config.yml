@@ -120,13 +120,13 @@ webauthn:
   credential_repository: 'Webauthn\Tests\Bundle\Functional\PublicKeyCredentialSourceRepository'
   user_repository: 'Webauthn\Tests\Bundle\Functional\PublicKeyCredentialUserEntityRepository'
   options_storage: 'Webauthn\Tests\Bundle\Functional\CustomSessionStorage'
-  allowed_origins:
-    - 'https://localhost'
-    - 'https://localhost:8443'
-    - 'https://bar.acme'
-    - 'https://webauthn.spomky-labs.com'
-    - 'https://spomky-webauthn.herokuapp.com'
-  allow_subdomains: false
+  related_origins:
+    origins:
+      - 'https://localhost'
+      - 'https://localhost:8443'
+      - 'https://bar.acme'
+      - 'https://webauthn.spomky-labs.com'
+      - 'https://spomky-webauthn.herokuapp.com'
   controllers:
     enabled: true
     creation:
@@ -135,8 +135,8 @@ webauthn:
         options_path: '/devices/add/options'
         result_path: '/devices/add'
         user_entity_guesser: 'Webauthn\Bundle\Security\Guesser\CurrentUserEntityGuesser'
-        # Per-controller override of the root `allowed_origins`, scoped to this
-        # controller only. Its presence is asserted by ControllersConfigOriginOverrideTest.
+        # Origins accepted by this controller only. Their presence is asserted by
+        # ControllersConfigOriginOverrideTest.
         allowed_origins:
           - 'https://creation-test.example'
         allow_subdomains: true
@@ -144,8 +144,8 @@ webauthn:
       test:
         options_path: '/devices/test/options'
         result_path: '/devices/test'
-        # Per-controller override of the root `allowed_origins`, scoped to this
-        # controller only. Its presence is asserted by ControllersConfigOriginOverrideTest.
+        # Origins accepted by this controller only. Their presence is asserted by
+        # ControllersConfigOriginOverrideTest.
         allowed_origins:
           - 'https://request-test.example'
         allow_subdomains: false

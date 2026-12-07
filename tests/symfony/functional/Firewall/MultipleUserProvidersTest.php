@@ -38,6 +38,7 @@ final class MultipleUserProvidersTest extends WebauthnTestCase
     {
         $client = static::createClient([], [
             'HTTPS' => 'on',
+            'HTTP_HOST' => 'webauthn.spomky-labs.com',
         ]);
         $client->disableReboot();
         static::getContainer()->get(PublicKeyCredentialUserEntityRepository::class)->ensureUserDoesNotExist('root');
