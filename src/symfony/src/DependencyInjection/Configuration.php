@@ -91,7 +91,7 @@ final readonly class Configuration implements ConfigurationInterface
             ->setDeprecated(
                 'web-auth/webauthn-symfony-bundle',
                 '5.4.0',
-                'The "%node%" YAML node is deprecated and will be removed in 6.0. Call "WebauthnAttestationVerifier::withAllowedOrigins(...)" / "WebauthnAssertionVerifier::withAllowedOrigins(...)" on the helper instead. Multi-origin apps can spread a Symfony parameter into the call. Single-origin apps can omit the call entirely: the verifier falls back to the W3C-recommended same-origin check against the request host.'
+                'The "%node%" YAML node is deprecated and will be removed in 6.0. Call "WebauthnAttestationVerifier::withAllowedOrigins(...)" / "WebauthnAssertionVerifier::withAllowedOrigins(...)" on the helper instead. Multi-origin apps can spread a Symfony parameter into the call. Single-origin apps can omit the call entirely: the verifier falls back to the W3C-recommended same-origin check against the request host. The origins published on "/.well-known/webauthn" move to "webauthn.related_origins.origins".'
             )
             ->info(
                 'Origins accepted for every ceremony. Security: origins sharing a Relying Party ID rarely share a trust level, and any response produced on any entry of this list is accepted for any ceremony. List only the origins that share the trust level of the endpoint, and prefer several narrow lists (per controller, or per verifier through the helpers) over a single broad one. See webauthn.ceremony_origin_pinning to also require the response to come from the origin the ceremony was started on.'
@@ -124,6 +124,14 @@ final readonly class Configuration implements ConfigurationInterface
             ->addDefaultsIfNotSet()
             ->info('Related Origin Requests (WebAuthn Level 3) settings, applied to the "/.well-known/webauthn" endpoint.')
             ->children()
+            ->arrayNode('origins')
+            ->info(
+                'Origins published on the "/.well-known/webauthn" endpoint, which is only served when this list is not empty. The list is independent from the origins the verifiers accept.'
+            )
+            ->scalarPrototype()
+            ->cannotBeEmpty()
+            ->end()
+            ->end()
             ->scalarNode('public_suffix_resolver')
             ->defaultNull()
             ->info(

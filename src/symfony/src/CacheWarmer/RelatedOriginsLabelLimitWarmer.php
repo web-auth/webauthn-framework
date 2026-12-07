@@ -52,7 +52,7 @@ final readonly class RelatedOriginsLabelLimitWarmer implements CacheWarmerInterf
         }
 
         $this->logger->warning(sprintf(
-            'The "/.well-known/webauthn" endpoint advertises %d distinct eTLD+1 labels while clients only process %d of them (WebAuthn Level 3, Related Origin Requests). The following origins will be ignored: %s. Reduce the number of registrable domains in "webauthn.allowed_origins" or set "webauthn.related_origins.label_limit_check" to false to silence this warning.',
+            'The "/.well-known/webauthn" endpoint advertises %d distinct eTLD+1 labels while clients only process %d of them (WebAuthn Level 3, Related Origin Requests). The following origins will be ignored: %s. Reduce the number of registrable domains in "webauthn.related_origins.origins" or set "webauthn.related_origins.label_limit_check" to false to silence this warning.',
             count($relatedOrigins->getDistinctLabels($this->allowedOrigins)),
             RelatedOrigins::MAX_DISTINCT_LABELS,
             implode(', ', $ignoredOrigins)
