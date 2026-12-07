@@ -23,18 +23,18 @@
         }
     ],
     "require": {
-        "php": ">=8.2",
+        "php": ">=8.4",
         "psr/event-dispatcher": "^1.0",
-        "symfony/config": "^6.4|^7.0|^8.0",
-        "symfony/dependency-injection": "^6.4|^7.0|^8.0",
-        "symfony/framework-bundle": "^6.4|^7.0|^8.0",
-        "symfony/http-client": "^6.4|^7.0|^8.0",
-        "symfony/security-bundle": "^6.4|^7.0|^8.0",
-        "symfony/security-core": "^6.4|^7.0|^8.0",
-        "symfony/security-http": "^6.4|^7.0|^8.0",
-        "symfony/serializer": "^6.4|^7.0|^8.0",
+        "symfony/config": "^7.4|^8.0",
+        "symfony/dependency-injection": "^7.4|^8.0",
+        "symfony/framework-bundle": "^7.4|^8.0",
+        "symfony/http-client": "^7.4|^8.0",
+        "symfony/security-bundle": "^7.4|^8.0",
+        "symfony/security-core": "^7.4|^8.0",
+        "symfony/security-http": "^7.4|^8.0",
+        "symfony/serializer": "^7.4|^8.0",
         "symfony/service-contracts": "^3.0",
-        "symfony/validator": "^6.4|^7.0|^8.0",
+        "symfony/validator": "^7.4|^8.0",
         "web-auth/webauthn-lib": "self.version"
     },
     "extra": {

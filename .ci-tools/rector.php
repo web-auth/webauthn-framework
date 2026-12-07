@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Rector\Arguments\Rector\ClassMethod\ArgumentAdderRector;
 use Rector\Config\RectorConfig;
 use Rector\DeadCode\Rector\Property\RemoveDefaultValueFromAssignedPropertyRector;
 use Rector\Doctrine\Set\DoctrineSetList;
@@ -43,10 +44,17 @@ $builder->withPaths(
 // ceremonies serialized before the property existed still unserialize into a
 // usable object. See the class docblock.
 $itemStorage = [__DIR__ . '/../src/symfony/src/Security/Storage/Item.php'];
+// The Symfony 7.3 set adds the `?Vote $vote = null` argument to VoterInterface::vote(). The voters of the bundle
+// already declare it, but the rule still reports them as changed without any diff, which fails the dry run.
+$votersDeclaringTheVoteArgument = [
+    __DIR__ . '/../src/symfony/src/Security/Authorization/Voter/IsUserPresentVoter.php',
+    __DIR__ . '/../src/symfony/src/Security/Authorization/Voter/IsUserVerifiedVoter.php',
+];
 $builder->withSkip([
     EventSubscriberToAttributeRector::class,
     PreferPHPUnitThisCallRector::class,
     RemoveEraseCredentialsRector::class,
+    ArgumentAdderRector::class => $votersDeclaringTheVoteArgument,
     ClassPropertyAssignToConstructorPromotionRector::class => $itemStorage,
     ReadOnlyClassRector::class => $itemStorage,
     ReadOnlyPropertyRector::class => $itemStorage,
