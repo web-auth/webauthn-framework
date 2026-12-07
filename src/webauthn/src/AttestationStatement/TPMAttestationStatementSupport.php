@@ -43,13 +43,9 @@ use Webauthn\Util\CoseAlgorithmIdentifier;
 
 /**
  * The authenticator picks the "alg" of a TPM attestation statement, and some TPMs still sign with RS1
- * (RSASSA-PKCS1-v1_5 with SHA-1). cose-lib hands out the SHA-1 digest only against an explicit acknowledgement:
- * without it, verifying such a statement emits an E_USER_WARNING, which an error handler that turns warnings into
- * exceptions (as Symfony's does in debug mode) makes fatal, and which cose-lib v5.0.0 will replace with an exception.
- *
- * Set $acknowledgeInsecureAlgorithm to true only when the application has to keep registering these authenticators,
- * for instance to pass the platform attestation tests of the FIDO Conformance Tools. The algorithm manager of the
- * Relying Party is not involved: registering RS1 there, even with the acknowledgement, changes nothing for the TPM
+ * (RSASSA-PKCS1-v1_5 with SHA-1). Such a statement is rejected before any digest is computed: SHA-1 is no longer
+ * acceptable for digital signatures, and the framework, not cose-lib, decides how the rejection is reported. The
+ * algorithm manager of the Relying Party is not involved: registering RS1 there changes nothing for the TPM
  * attestation statement.
  *
  * @see https://www.w3.org/TR/webauthn-3/#sctn-tpm-attestation
@@ -64,10 +60,8 @@ final class TPMAttestationStatementSupport implements AttestationStatementSuppor
 
     private readonly ClockInterface $clock;
 
-    public function __construct(
-        null|ClockInterface $clock = null,
-        private readonly bool $acknowledgeInsecureAlgorithm = false
-    ) {
+    public function __construct(null|ClockInterface $clock = null)
+    {
         $this->clock = $clock ?? new NativeClock();
         $this->dispatcher = new NullEventDispatcher();
     }
@@ -77,11 +71,9 @@ final class TPMAttestationStatementSupport implements AttestationStatementSuppor
         $this->dispatcher = $eventDispatcher;
     }
 
-    public static function create(
-        null|ClockInterface $clock = null,
-        bool $acknowledgeInsecureAlgorithm = false
-    ): self {
-        return new self($clock, $acknowledgeInsecureAlgorithm);
+    public static function create(null|ClockInterface $clock = null): self
+    {
+        return new self($clock);
     }
 
     public function name(): string
@@ -170,8 +162,14 @@ final class TPMAttestationStatementSupport implements AttestationStatementSuppor
         /** @var int|string $algRaw */
         $algRaw = $attestationStatement->get('alg');
         $alg = (int) $algRaw;
+        if ($alg === Algorithms::COSE_ALGORITHM_RS1) {
+            throw InvalidAttestationStatementException::create(
+                $attestationStatement,
+                'The attestation statement is signed with RS1 (RSASSA-PKCS1-v1_5 with SHA-1), which is not accepted.'
+            );
+        }
         $attToBeSignedHash = hash(
-            Algorithms::getHashAlgorithmFor($alg, $this->acknowledgeInsecureAlgorithm),
+            Algorithms::getHashAlgorithmFor($alg),
             $attToBeSigned,
             true
         );
@@ -412,10 +410,7 @@ final class TPMAttestationStatementSupport implements AttestationStatementSuppor
         /** @var int|string $algRaw */
         $algRaw = $attestationStatement->get('alg');
         $coseAlgorithmIdentifier = (int) $algRaw;
-        $opensslAlgorithmIdentifier = Algorithms::getOpensslAlgorithmFor(
-            $coseAlgorithmIdentifier,
-            $this->acknowledgeInsecureAlgorithm
-        );
+        $opensslAlgorithmIdentifier = Algorithms::getOpensslAlgorithmFor($coseAlgorithmIdentifier);
 
         /** @var string $certInfo */
         $certInfo = $attestationStatement->get('certInfo');

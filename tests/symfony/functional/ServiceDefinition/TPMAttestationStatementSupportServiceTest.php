@@ -6,21 +6,22 @@ namespace Webauthn\Tests\Bundle\Functional\ServiceDefinition;
 
 use Matthias\SymfonyDependencyInjectionTest\PhpUnit\AbstractExtensionTestCase;
 use PHPUnit\Framework\Attributes\Test;
+use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
+use Symfony\Component\DependencyInjection\Reference;
 use Webauthn\AttestationStatement\TPMAttestationStatementSupport;
 use Webauthn\Bundle\DependencyInjection\WebauthnExtension;
 
 /**
- * Some TPMs sign their attestation statement with RS1 (RSASSA-PKCS1-v1_5 with SHA-1), which cose-lib verifies without
- * a warning only when the algorithm is acknowledged. The TPM attestation statement support acknowledges it only when
- * the application enables "metadata.tpm_acknowledge_insecure_algorithm".
+ * The TPM attestation statement support rejects the statements signed with RS1 (RSASSA-PKCS1-v1_5 with SHA-1), so the
+ * "metadata.tpm_acknowledge_insecure_algorithm" option, deprecated since 5.4.0, is gone.
  *
- * @see https://github.com/web-auth/webauthn-framework/issues/999
+ * @see https://github.com/web-auth/webauthn-framework/issues/963
  * @internal
  */
 final class TPMAttestationStatementSupportServiceTest extends AbstractExtensionTestCase
 {
     #[Test]
-    public function theInsecureAlgorithmIsNotAcknowledgedByDefault(): void
+    public function theSupportOnlyReceivesTheClock(): void
     {
         $this->load([
             'clock' => 'system',
@@ -31,17 +32,21 @@ final class TPMAttestationStatementSupportServiceTest extends AbstractExtensionT
             ],
         ]);
 
-        $this->assertContainerBuilderHasServiceDefinitionWithArgument(
-            TPMAttestationStatementSupport::class,
-            1,
-            '%webauthn.metadata.tpm_acknowledge_insecure_algorithm%'
+        $this->assertContainerBuilderHasService(TPMAttestationStatementSupport::class);
+        static::assertEquals(
+            [new Reference('webauthn.clock')],
+            $this->container->getDefinition(TPMAttestationStatementSupport::class)
+                ->getArguments()
         );
-        $this->assertContainerBuilderHasParameter('webauthn.metadata.tpm_acknowledge_insecure_algorithm', false);
+        static::assertFalse($this->container->hasParameter('webauthn.metadata.tpm_acknowledge_insecure_algorithm'));
     }
 
     #[Test]
-    public function theApplicationCanAcknowledgeTheInsecureAlgorithm(): void
+    public function theInsecureAlgorithmCannotBeAcknowledged(): void
     {
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessage('Unrecognized option "tpm_acknowledge_insecure_algorithm" under "webauthn.metadata"');
+
         $this->load([
             'clock' => 'system',
             'metadata' => [
@@ -51,13 +56,6 @@ final class TPMAttestationStatementSupportServiceTest extends AbstractExtensionT
                 'tpm_acknowledge_insecure_algorithm' => true,
             ],
         ]);
-
-        $this->assertContainerBuilderHasServiceDefinitionWithArgument(
-            TPMAttestationStatementSupport::class,
-            1,
-            '%webauthn.metadata.tpm_acknowledge_insecure_algorithm%'
-        );
-        $this->assertContainerBuilderHasParameter('webauthn.metadata.tpm_acknowledge_insecure_algorithm', true);
     }
 
     protected function getContainerExtensions(): array

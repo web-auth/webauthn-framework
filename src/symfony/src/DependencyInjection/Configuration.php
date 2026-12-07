@@ -687,12 +687,6 @@ final readonly class Configuration implements ConfigurationInterface
                 'Refuse a full attestation (basic, AttCA or AnonCA) whose AAGUID, the null AAGUID included, has no Metadata Statement. When false, such an attestation is accepted without its certificate chain being verified, and the "Webauthn\\Event\\AttestationCheckedAgainstMetadata" event tells whether the authenticator model was verified or only declared. The status reports of the AAGUID still apply.'
             )
             ->end()
-            ->booleanNode('tpm_acknowledge_insecure_algorithm')
-            ->defaultFalse()
-            ->info(
-                'Acknowledge that RS1 (RSASSA-PKCS1-v1_5 with SHA-1) is insecure and verify the TPM attestation statements signed with it. Without this acknowledgement, verifying such a statement emits a warning, which the Symfony error handler turns into an exception in debug mode and which cose-lib v5 will replace with an exception. Enable it only when the application has to keep registering these TPMs, for instance to pass the platform attestation tests of the FIDO Conformance Tools.'
-            )
-            ->end()
             ->arrayNode('enterprise_attestation_trust_anchors')
             ->scalarPrototype()
             ->cannotBeEmpty()
