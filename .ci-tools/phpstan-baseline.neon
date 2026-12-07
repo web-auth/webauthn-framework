@@ -1,18 +1,6 @@
 parameters:
 	ignoreErrors:
 		-
-			rawMessage: 'Method Webauthn\Bundle\Security\Handler\FailureHandler::onFailure() invoked with 5 parameters, 1-2 required.'
-			identifier: arguments.count
-			count: 1
-			path: ../src/symfony/src/Controller/AssertionResponseController.php
-
-		-
-			rawMessage: 'Method Webauthn\Bundle\Security\Handler\FailureHandler::onFailure() invoked with 5 parameters, 1-2 required.'
-			identifier: arguments.count
-			count: 1
-			path: ../src/symfony/src/Controller/AttestationResponseController.php
-
-		-
 			rawMessage: 'Parameter #3 $config (array{secured_rp_ids: array<string>, success_handler: string, failure_handler: string, authentication: array{enabled: bool, profile: string, options_builder: string|null, options_handler: string, routes: array{host: string|null, options_method: string, options_path: string, result_method: string, result_path: string|null}}, registration: array{enabled: bool, profile: string, options_builder: string|null, options_handler: string, hide_existing_credentials: bool, routes: array{host: string|null, options_method: string, options_path: string, result_method: string, result_path: string|null}}}) of method Webauthn\Bundle\DependencyInjection\Factory\Security\WebauthnFactory::createAuthenticator() should be contravariant with parameter $config (array<string, mixed>) of method Symfony\Bundle\SecurityBundle\DependencyInjection\Security\Factory\AuthenticatorFactoryInterface::createAuthenticator()'
 			identifier: method.childParameterType
 			count: 1
