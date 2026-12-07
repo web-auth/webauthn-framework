@@ -60,7 +60,6 @@ use Webauthn\Denormalizer\PublicKeyCredentialDenormalizer;
 use Webauthn\Denormalizer\PublicKeyCredentialDescriptorNormalizer;
 use Webauthn\Denormalizer\PublicKeyCredentialOptionsDenormalizer;
 use Webauthn\Denormalizer\PublicKeyCredentialRpEntityDenormalizer;
-use Webauthn\Denormalizer\PublicKeyCredentialSourceDenormalizer;
 use Webauthn\Denormalizer\PublicKeyCredentialUserEntityDenormalizer;
 use Webauthn\Denormalizer\SignalAllAcceptedCredentialsDenormalizer;
 use Webauthn\Denormalizer\SignalCurrentUserDetailsDenormalizer;
@@ -259,11 +258,6 @@ return static function (ContainerConfigurator $container): void {
         ]);
     $service
         ->set(PublicKeyCredentialOptionsDenormalizer::class)
-        ->tag('serializer.normalizer', [
-            'priority' => 1024,
-        ]);
-    $service
-        ->set(PublicKeyCredentialSourceDenormalizer::class)
         ->tag('serializer.normalizer', [
             'priority' => 1024,
         ]);

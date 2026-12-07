@@ -16,14 +16,12 @@ use Webauthn\AuthenticatorAttestationResponseValidator;
 use Webauthn\Bundle\Exception\HttpNotImplementedException;
 use Webauthn\Bundle\Exception\MissingFeatureException;
 use Webauthn\Bundle\Repository\CanSaveCredentialRecord;
-use Webauthn\Bundle\Repository\CanSaveCredentialSource;
 use Webauthn\Bundle\Repository\CredentialRecordRepositoryInterface;
 use Webauthn\Bundle\Security\Handler\FailureHandler;
 use Webauthn\Bundle\Security\Handler\SuccessHandler;
 use Webauthn\Bundle\Security\Storage\OptionsStorage;
 use Webauthn\PublicKeyCredential;
 use Webauthn\PublicKeyCredentialCreationOptions;
-use Webauthn\PublicKeyCredentialSource;
 use Webauthn\PublicKeyCredentialUserEntity;
 
 final readonly class AttestationResponseController
@@ -46,8 +44,7 @@ final readonly class AttestationResponseController
         $userEntity = null;
 
         try {
-            if (! $this->credentialSourceRepository instanceof CanSaveCredentialRecord
-                && ! $this->credentialSourceRepository instanceof CanSaveCredentialSource) {
+            if (! $this->credentialSourceRepository instanceof CanSaveCredentialRecord) {
                 throw MissingFeatureException::create('Unable to register the credential.');
             }
             $format = $request->getContentTypeFormat();
@@ -84,13 +81,7 @@ final readonly class AttestationResponseController
             ) !== null) {
                 throw new BadRequestHttpException('The credentials already exists');
             }
-            if ($this->credentialSourceRepository instanceof CanSaveCredentialRecord) {
-                $this->credentialSourceRepository->saveCredentialRecord($credentialSource);
-            } elseif ($this->credentialSourceRepository instanceof CanSaveCredentialSource) {
-                $this->credentialSourceRepository->saveCredentialSource(
-                    PublicKeyCredentialSource::fromCredentialRecord($credentialSource)
-                );
-            }
+            $this->credentialSourceRepository->saveCredentialRecord($credentialSource);
             return $this->successHandler->onSuccess(
                 $request,
                 $publicKeyCredential,

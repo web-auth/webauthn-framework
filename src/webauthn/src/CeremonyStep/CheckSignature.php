@@ -14,14 +14,12 @@ use Cose\Algorithm\Signature\Signature;
 use Cose\Key\Key;
 use InvalidArgumentException;
 use function is_array;
-use function trigger_deprecation;
 use Webauthn\AuthenticatorAssertionResponse;
 use Webauthn\AuthenticatorAttestationResponse;
 use Webauthn\CredentialRecord;
 use Webauthn\Exception\AuthenticatorResponseVerificationException;
 use Webauthn\PublicKeyCredentialCreationOptions;
 use Webauthn\PublicKeyCredentialRequestOptions;
-use Webauthn\PublicKeyCredentialSource;
 use Webauthn\StringStream;
 use Webauthn\U2FPublicKey;
 use Webauthn\Util\CoseSignatureFixer;
@@ -42,14 +40,6 @@ final readonly class CheckSignature implements CeremonyStep
         ?string $userHandle,
         string $host
     ): void {
-        if ($credentialRecord instanceof PublicKeyCredentialSource) {
-            trigger_deprecation(
-                'web-auth/webauthn-lib',
-                '5.3',
-                'Passing a PublicKeyCredentialSource to "%s::process()" is deprecated, pass a CredentialRecord instead.',
-                self::class
-            );
-        }
         if (! $authenticatorResponse instanceof AuthenticatorAssertionResponse) {
             return;
         }

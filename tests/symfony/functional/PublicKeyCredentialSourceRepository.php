@@ -8,25 +8,22 @@ use ParagonIE\ConstantTime\Base64UrlSafe;
 use Psr\Cache\CacheItemPoolInterface;
 use Symfony\Component\Uid\Uuid;
 use Webauthn\AttestationStatement\AttestationStatement;
-use Webauthn\Bundle\Repository\CanSaveCredentialSource;
-use Webauthn\Bundle\Repository\PublicKeyCredentialSourceRepositoryInterface;
+use Webauthn\Bundle\Repository\CanSaveCredentialRecord;
+use Webauthn\Bundle\Repository\CredentialRecordRepositoryInterface;
 use Webauthn\CredentialRecord;
 use Webauthn\PublicKeyCredentialDescriptor;
-use Webauthn\PublicKeyCredentialSource;
 use Webauthn\PublicKeyCredentialUserEntity;
 use Webauthn\TrustPath\EmptyTrustPath;
 
 /**
- * 5.2.x-style legacy repository used to verify the BC bridge in the bundle.
- * Implements only the deprecated interfaces and uses the deprecated saveCredentialSource(PublicKeyCredentialSource)
- * signature to mimic what existing user code looks like.
+ * In-memory credential record repository of the functional tests.
  */
-final readonly class PublicKeyCredentialSourceRepository implements PublicKeyCredentialSourceRepositoryInterface, CanSaveCredentialSource
+final readonly class PublicKeyCredentialSourceRepository implements CredentialRecordRepositoryInterface, CanSaveCredentialRecord
 {
     public function __construct(
         private CacheItemPoolInterface $cacheItemPool
     ) {
-        $publicKeyCredentialSource1 = new PublicKeyCredentialSource(
+        $publicKeyCredentialSource1 = CredentialRecord::create(
             base64_decode(
                 'eHouz/Zi7+BmByHjJ/tx9h4a1WZsK4IzUmgGjkhyOodPGAyUqUp/B9yUkflXY3yHWsNtsrgCXQ3HjAIFUeZB+w==',
                 true
@@ -43,8 +40,8 @@ final readonly class PublicKeyCredentialSourceRepository implements PublicKeyCre
             'foo',
             100
         );
-        $this->saveCredentialSource($publicKeyCredentialSource1);
-        $publicKeyCredentialSource2 = new PublicKeyCredentialSource(
+        $this->saveCredentialRecord($publicKeyCredentialSource1);
+        $publicKeyCredentialSource2 = CredentialRecord::create(
             base64_decode(
                 'Ac8zKrpVWv9UCwxY1FyMqkESz2lV4CNwTk2+Hp19LgKbvh5uQ2/i6AMbTbTz1zcNapCEeiLJPlAAVM4L7AIow6I=',
                 true
@@ -61,7 +58,7 @@ final readonly class PublicKeyCredentialSourceRepository implements PublicKeyCre
             '929fba2f-2361-4bc6-a917-bb76aa14c7f9',
             100
         );
-        $this->saveCredentialSource($publicKeyCredentialSource2);
+        $this->saveCredentialRecord($publicKeyCredentialSource2);
     }
 
     public function ensureCredentialNotExist(string $publicKeyCredentialId): void
@@ -96,7 +93,7 @@ final readonly class PublicKeyCredentialSourceRepository implements PublicKeyCre
         $this->cacheItemPool->clear();
     }
 
-    public function saveCredentialSource(PublicKeyCredentialSource $publicKeyCredentialSource): void
+    public function saveCredentialRecord(CredentialRecord $publicKeyCredentialSource): void
     {
         $item = $this->cacheItemPool->getItem(
             'pks-' . Base64UrlSafe::encodeUnpadded($publicKeyCredentialSource->publicKeyCredentialId)

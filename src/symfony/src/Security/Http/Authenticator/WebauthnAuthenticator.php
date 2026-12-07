@@ -34,7 +34,6 @@ use Webauthn\Bundle\Exception\MissingFeatureException;
 use Webauthn\Bundle\Exception\MissingUserEntityException;
 use Webauthn\Bundle\Repository\CanRegisterUserEntity;
 use Webauthn\Bundle\Repository\CanSaveCredentialRecord;
-use Webauthn\Bundle\Repository\CanSaveCredentialSource;
 use Webauthn\Bundle\Repository\CredentialRecordRepositoryInterface;
 use Webauthn\Bundle\Repository\PublicKeyCredentialUserEntityRepositoryInterface;
 use Webauthn\Bundle\Security\Authentication\Token\WebauthnToken;
@@ -48,7 +47,6 @@ use Webauthn\MetadataService\CanLogData;
 use Webauthn\PublicKeyCredential;
 use Webauthn\PublicKeyCredentialCreationOptions;
 use Webauthn\PublicKeyCredentialRequestOptions;
-use Webauthn\PublicKeyCredentialSource;
 use Webauthn\PublicKeyCredentialUserEntity;
 
 final class WebauthnAuthenticator implements AuthenticatorInterface, InteractiveAuthenticatorInterface, CanLogData
@@ -245,8 +243,7 @@ final class WebauthnAuthenticator implements AuthenticatorInterface, Interactive
             if (! $this->credentialUserEntityRepository instanceof CanRegisterUserEntity) {
                 throw MissingFeatureException::create('Unable to register the user.');
             }
-            if (! $this->publicKeyCredentialSourceRepository instanceof CanSaveCredentialRecord
-                && ! $this->publicKeyCredentialSourceRepository instanceof CanSaveCredentialSource) {
+            if (! $this->publicKeyCredentialSourceRepository instanceof CanSaveCredentialRecord) {
                 throw MissingFeatureException::create('Unable to register the credential.');
             }
             $format = $request->getContentTypeFormat();
@@ -331,12 +328,6 @@ final class WebauthnAuthenticator implements AuthenticatorInterface, Interactive
     {
         if ($this->publicKeyCredentialSourceRepository instanceof CanSaveCredentialRecord) {
             $this->publicKeyCredentialSourceRepository->saveCredentialRecord($credentialRecord);
-            return;
-        }
-        if ($this->publicKeyCredentialSourceRepository instanceof CanSaveCredentialSource) {
-            $this->publicKeyCredentialSourceRepository->saveCredentialSource(
-                PublicKeyCredentialSource::fromCredentialRecord($credentialRecord)
-            );
         }
     }
 }

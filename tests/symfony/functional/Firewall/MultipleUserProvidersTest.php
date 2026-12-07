@@ -11,7 +11,7 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Security\Core\Authentication\Token\TokenInterface;
 use Symfony\Component\Security\Core\User\UserInterface;
 use Symfony\Component\Serializer\SerializerInterface;
-use Webauthn\Bundle\Repository\PublicKeyCredentialSourceRepositoryInterface;
+use Webauthn\Bundle\Repository\CredentialRecordRepositoryInterface;
 use Webauthn\Bundle\Security\Storage\Item;
 use Webauthn\PublicKeyCredentialCreationOptions;
 use Webauthn\PublicKeyCredentialDescriptor;
@@ -41,7 +41,7 @@ final class MultipleUserProvidersTest extends WebauthnTestCase
         ]);
         $client->disableReboot();
         static::getContainer()->get(PublicKeyCredentialUserEntityRepository::class)->ensureUserDoesNotExist('root');
-        static::getContainer()->get(PublicKeyCredentialSourceRepositoryInterface::class)->ensureCredentialNotExist(
+        static::getContainer()->get(CredentialRecordRepositoryInterface::class)->ensureCredentialNotExist(
             base64_decode('WT7a99M1zA3XUBBvEwXqPzP0C3zNoS/SpmMpv2sG2YM=', true)
         );
 

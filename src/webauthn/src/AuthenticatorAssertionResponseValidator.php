@@ -8,7 +8,6 @@ use Psr\EventDispatcher\EventDispatcherInterface;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
 use Throwable;
-use function trigger_deprecation;
 use Webauthn\CeremonyStep\CeremonyStepManager;
 use Webauthn\Event\AuthenticatorAssertionResponseValidationFailedEvent;
 use Webauthn\Event\AuthenticatorAssertionResponseValidationSucceededEvent;
@@ -52,15 +51,6 @@ class AuthenticatorAssertionResponseValidator implements CanLogData, CanDispatch
         string $host,
         ?string $userHandle,
     ): CredentialRecord {
-        if ($credentialRecord instanceof PublicKeyCredentialSource) {
-            trigger_deprecation(
-                'web-auth/webauthn-lib',
-                '5.3',
-                'Passing a PublicKeyCredentialSource to "%s::check()" is deprecated, pass a CredentialRecord instead.',
-                self::class
-            );
-        }
-
         try {
             $this->logger->info('Checking the authenticator assertion response', [
                 'credentialRecord' => $credentialRecord,
