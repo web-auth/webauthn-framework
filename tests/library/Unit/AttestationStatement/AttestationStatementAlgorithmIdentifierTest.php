@@ -85,8 +85,8 @@ final class AttestationStatementAlgorithmIdentifierTest extends AbstractTestCase
                 ],
             ];
             yield 'tpm, ' . $name => [
-                static fn (ClockInterface $clock): AttestationStatementSupport => TPMAttestationStatementSupport::create(
-                    $clock
+                TPMAttestationStatementSupport::create(
+                    ...
                 ),
                 [
                     'fmt' => 'tpm',
