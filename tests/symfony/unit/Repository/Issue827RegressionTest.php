@@ -7,7 +7,6 @@ namespace Webauthn\Tests\Bundle\Unit\Repository;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
-use ReflectionClass;
 use ReflectionMethod;
 use ReflectionNamedType;
 use function sprintf;
@@ -18,13 +17,12 @@ use Webauthn\Bundle\Controller\AttestationResponseController;
 use Webauthn\Bundle\CredentialOptionsBuilder\ProfileBasedCreationOptionsBuilder;
 use Webauthn\Bundle\CredentialOptionsBuilder\ProfileBasedRequestOptionsBuilder;
 use Webauthn\Bundle\Repository\CredentialRecordRepositoryInterface;
-use Webauthn\Bundle\Repository\PublicKeyCredentialSourceRepositoryInterface;
 use Webauthn\Bundle\Security\Authentication\WebauthnBadgeListener;
 use Webauthn\Bundle\Security\Http\Authenticator\WebauthnAuthenticator;
 
 /**
- * Issue #827: classes inside the bundle used to type-hint the deprecated
- * PublicKeyCredentialSourceRepositoryInterface, so a user repository implementing only the new
+ * Issue #827: classes inside the bundle used to type-hint the legacy
+ * PublicKeyCredentialSourceRepositoryInterface, removed in 6.0.0, so a user repository implementing only the new
  * CredentialRecordRepositoryInterface could not be autowired. Each constructor below must now
  * accept the new interface.
  *
@@ -98,15 +96,5 @@ final class Issue827RegressionTest extends TestCase
                 $type->getName()
             )
         );
-    }
-
-    #[Test]
-    public function deprecatedRepositoryInterfaceStillExtendsTheNewOne(): void
-    {
-        // BC: a 5.2.x user repository implementing the legacy interface must still be injectable
-        // wherever the bundle now requires the new interface.
-        $reflection = new ReflectionClass(PublicKeyCredentialSourceRepositoryInterface::class);
-
-        static::assertTrue($reflection->implementsInterface(CredentialRecordRepositoryInterface::class));
     }
 }

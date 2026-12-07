@@ -7,33 +7,6 @@ parameters:
 			path: ../src/symfony/src/Controller/AssertionResponseController.php
 
 		-
-			rawMessage: '''
-				Call to method fromCredentialRecord() of deprecated class Webauthn\PublicKeyCredentialSource:
-				since 5.3, use CredentialRecord instead. Will be removed in 6.0.
-			'''
-			identifier: staticMethod.deprecatedClass
-			count: 1
-			path: ../src/symfony/src/Controller/AttestationResponseController.php
-
-		-
-			rawMessage: '''
-				Call to method saveCredentialSource() of deprecated interface Webauthn\Bundle\Repository\CanSaveCredentialSource:
-				since 5.3, use CanSaveCredentialRecord instead. Will be removed in 6.0.
-			'''
-			identifier: method.deprecatedInterface
-			count: 1
-			path: ../src/symfony/src/Controller/AttestationResponseController.php
-
-		-
-			rawMessage: '''
-				Instanceof references deprecated interface Webauthn\Bundle\Repository\CanSaveCredentialSource:
-				since 5.3, use CanSaveCredentialRecord instead. Will be removed in 6.0.
-			'''
-			identifier: instanceof.deprecatedInterface
-			count: 2
-			path: ../src/symfony/src/Controller/AttestationResponseController.php
-
-		-
 			rawMessage: 'Method Webauthn\Bundle\Security\Handler\FailureHandler::onFailure() invoked with 5 parameters, 1-2 required.'
 			identifier: arguments.count
 			count: 1
@@ -47,15 +20,6 @@ parameters:
 			identifier: method.deprecated
 			count: 1
 			path: ../src/symfony/src/DependencyInjection/Compiler/CeremonyStepManagerFactoryCompilerPass.php
-
-		-
-			rawMessage: '''
-				Access to constant on deprecated interface Webauthn\Bundle\Repository\PublicKeyCredentialSourceRepositoryInterface:
-				since 5.3, use CredentialRecordRepositoryInterface instead. Will be removed in 6.0.
-			'''
-			identifier: classConstant.deprecatedInterface
-			count: 4
-			path: ../src/symfony/src/DependencyInjection/Compiler/PublicKeyCredentialSourceRepositoryAliasCompilerPass.php
 
 		-
 			rawMessage: 'Parameter #3 $config (array{secured_rp_ids: array<string>, success_handler: string, failure_handler: string, options_storage: string|null, authentication: array{enabled: bool, profile: string, options_builder: string|null, options_handler: string, routes: array{host: string|null, options_method: string, options_path: string, result_method: string, result_path: string|null}}, registration: array{enabled: bool, profile: string, options_builder: string|null, options_handler: string, hide_existing_credentials: bool, routes: array{host: string|null, options_method: string, options_path: string, result_method: string, result_path: string|null}}}) of method Webauthn\Bundle\DependencyInjection\Factory\Security\WebauthnFactory::createAuthenticator() should be contravariant with parameter $config (array<string, mixed>) of method Symfony\Bundle\SecurityBundle\DependencyInjection\Security\Factory\AuthenticatorFactoryInterface::createAuthenticator()'
@@ -88,28 +52,10 @@ parameters:
 			path: ../src/symfony/src/DependencyInjection/Factory/Security/WebauthnFactory.php
 
 		-
-			rawMessage: '''
-				Access to constant on deprecated interface Webauthn\Bundle\Repository\PublicKeyCredentialSourceRepositoryInterface:
-				since 5.3, use CredentialRecordRepositoryInterface instead. Will be removed in 6.0.
-			'''
-			identifier: classConstant.deprecatedInterface
-			count: 1
-			path: ../src/symfony/src/DependencyInjection/WebauthnExtension.php
-
-		-
 			rawMessage: Coalesce operator ?? is unnecessary because the left side is always set and the right side is null.
 			identifier: nullCoalesce.unnecessary
 			count: 3
 			path: ../src/symfony/src/DependencyInjection/WebauthnExtension.php
-
-		-
-			rawMessage: '''
-				Class Webauthn\Bundle\Repository\DummyPublicKeyCredentialSourceRepository implements deprecated interface Webauthn\Bundle\Repository\PublicKeyCredentialSourceRepositoryInterface:
-				since 5.3, use CredentialRecordRepositoryInterface instead. Will be removed in 6.0.
-			'''
-			identifier: class.implementsDeprecatedInterface
-			count: 1
-			path: ../src/symfony/src/Repository/DummyPublicKeyCredentialSourceRepository.php
 
 		-
 			rawMessage: 'Parameter #1 $data (array{Webauthn\PublicKeyCredentialUserEntity, Webauthn\PublicKeyCredentialDescriptor, Webauthn\PublicKeyCredentialOptions, bool, bool, bool, bool, int, ...}) of method Webauthn\Bundle\Security\Authentication\Token\WebauthnToken::__unserialize() should be contravariant with parameter $data (array) of method Symfony\Component\Security\Core\Authentication\Token\AbstractToken::__unserialize()'
@@ -124,36 +70,9 @@ parameters:
 			path: ../src/symfony/src/Security/Authentication/Token/WebauthnToken.php
 
 		-
-			rawMessage: '''
-				Call to method fromCredentialRecord() of deprecated class Webauthn\PublicKeyCredentialSource:
-				since 5.3, use CredentialRecord instead. Will be removed in 6.0.
-			'''
-			identifier: staticMethod.deprecatedClass
-			count: 1
-			path: ../src/symfony/src/Security/Authentication/WebauthnBadgeListener.php
-
-		-
-			rawMessage: '''
-				Call to method saveCredentialSource() of deprecated interface Webauthn\Bundle\Repository\CanSaveCredentialSource:
-				since 5.3, use CanSaveCredentialRecord instead. Will be removed in 6.0.
-			'''
-			identifier: method.deprecatedInterface
-			count: 1
-			path: ../src/symfony/src/Security/Authentication/WebauthnBadgeListener.php
-
-		-
 			rawMessage: Instanceof between Webauthn\AuthenticatorAssertionResponse|Webauthn\AuthenticatorAttestationResponse and Webauthn\AuthenticatorResponse will always evaluate to true.
 			identifier: instanceof.alwaysTrue
 			count: 1
-			path: ../src/symfony/src/Security/Authentication/WebauthnBadgeListener.php
-
-		-
-			rawMessage: '''
-				Instanceof references deprecated interface Webauthn\Bundle\Repository\CanSaveCredentialSource:
-				since 5.3, use CanSaveCredentialRecord instead. Will be removed in 6.0.
-			'''
-			identifier: instanceof.deprecatedInterface
-			count: 2
 			path: ../src/symfony/src/Security/Authentication/WebauthnBadgeListener.php
 
 		-
@@ -161,33 +80,6 @@ parameters:
 			identifier: constructor.missingParentCall
 			count: 1
 			path: ../src/symfony/src/Security/Authentication/WebauthnPassport.php
-
-		-
-			rawMessage: '''
-				Call to method fromCredentialRecord() of deprecated class Webauthn\PublicKeyCredentialSource:
-				since 5.3, use CredentialRecord instead. Will be removed in 6.0.
-			'''
-			identifier: staticMethod.deprecatedClass
-			count: 1
-			path: ../src/symfony/src/Security/Http/Authenticator/WebauthnAuthenticator.php
-
-		-
-			rawMessage: '''
-				Call to method saveCredentialSource() of deprecated interface Webauthn\Bundle\Repository\CanSaveCredentialSource:
-				since 5.3, use CanSaveCredentialRecord instead. Will be removed in 6.0.
-			'''
-			identifier: method.deprecatedInterface
-			count: 1
-			path: ../src/symfony/src/Security/Http/Authenticator/WebauthnAuthenticator.php
-
-		-
-			rawMessage: '''
-				Instanceof references deprecated interface Webauthn\Bundle\Repository\CanSaveCredentialSource:
-				since 5.3, use CanSaveCredentialRecord instead. Will be removed in 6.0.
-			'''
-			identifier: instanceof.deprecatedInterface
-			count: 2
-			path: ../src/symfony/src/Security/Http/Authenticator/WebauthnAuthenticator.php
 
 		-
 			rawMessage: 'Method Webauthn\Bundle\Service\AbstractWebauthnOptionsBuilder::parseDto() should return T of object but returns mixed.'
@@ -251,24 +143,6 @@ parameters:
 
 		-
 			rawMessage: '''
-				Instanceof references deprecated class Webauthn\PublicKeyCredentialSource:
-				since 5.3, use CredentialRecord instead. Will be removed in 6.0.
-			'''
-			identifier: instanceof.deprecatedClass
-			count: 1
-			path: ../src/webauthn/src/AuthenticatorAssertionResponseValidator.php
-
-		-
-			rawMessage: '''
-				Instanceof references deprecated class Webauthn\PublicKeyCredentialSource:
-				since 5.3, use CredentialRecord instead. Will be removed in 6.0.
-			'''
-			identifier: instanceof.deprecatedClass
-			count: 1
-			path: ../src/webauthn/src/CeremonyStep/CeremonyStepManager.php
-
-		-
-			rawMessage: '''
 				Call to method __construct() of deprecated class Webauthn\CeremonyStep\CheckOrigin:
 				since 5.2.0 and will be removed in 6.0.0. Will be replaced by CheckAllowedOrigins
 			'''
@@ -295,181 +169,10 @@ parameters:
 			path: ../src/webauthn/src/CeremonyStep/CeremonyStepManagerFactory.php
 
 		-
-			rawMessage: '''
-				Instanceof references deprecated class Webauthn\PublicKeyCredentialSource:
-				since 5.3, use CredentialRecord instead. Will be removed in 6.0.
-			'''
-			identifier: instanceof.deprecatedClass
-			count: 1
-			path: ../src/webauthn/src/CeremonyStep/CheckAlgorithm.php
-
-		-
-			rawMessage: '''
-				Instanceof references deprecated class Webauthn\PublicKeyCredentialSource:
-				since 5.3, use CredentialRecord instead. Will be removed in 6.0.
-			'''
-			identifier: instanceof.deprecatedClass
-			count: 1
-			path: ../src/webauthn/src/CeremonyStep/CheckAllowedCredentialList.php
-
-		-
-			rawMessage: '''
-				Instanceof references deprecated class Webauthn\PublicKeyCredentialSource:
-				since 5.3, use CredentialRecord instead. Will be removed in 6.0.
-			'''
-			identifier: instanceof.deprecatedClass
-			count: 1
-			path: ../src/webauthn/src/CeremonyStep/CheckAllowedOrigins.php
-
-		-
-			rawMessage: '''
-				Instanceof references deprecated class Webauthn\PublicKeyCredentialSource:
-				since 5.3, use CredentialRecord instead. Will be removed in 6.0.
-			'''
-			identifier: instanceof.deprecatedClass
-			count: 1
-			path: ../src/webauthn/src/CeremonyStep/CheckAttestationFormatIsKnownAndValid.php
-
-		-
-			rawMessage: '''
-				Instanceof references deprecated class Webauthn\PublicKeyCredentialSource:
-				since 5.3, use CredentialRecord instead. Will be removed in 6.0.
-			'''
-			identifier: instanceof.deprecatedClass
-			count: 1
-			path: ../src/webauthn/src/CeremonyStep/CheckBackupBitsAreConsistent.php
-
-		-
-			rawMessage: '''
-				Instanceof references deprecated class Webauthn\PublicKeyCredentialSource:
-				since 5.3, use CredentialRecord instead. Will be removed in 6.0.
-			'''
-			identifier: instanceof.deprecatedClass
-			count: 1
-			path: ../src/webauthn/src/CeremonyStep/CheckChallenge.php
-
-		-
-			rawMessage: '''
-				Instanceof references deprecated class Webauthn\PublicKeyCredentialSource:
-				since 5.3, use CredentialRecord instead. Will be removed in 6.0.
-			'''
-			identifier: instanceof.deprecatedClass
-			count: 1
-			path: ../src/webauthn/src/CeremonyStep/CheckClientDataCollectorType.php
-
-		-
-			rawMessage: '''
-				Instanceof references deprecated class Webauthn\PublicKeyCredentialSource:
-				since 5.3, use CredentialRecord instead. Will be removed in 6.0.
-			'''
-			identifier: instanceof.deprecatedClass
-			count: 1
-			path: ../src/webauthn/src/CeremonyStep/CheckCounter.php
-
-		-
-			rawMessage: '''
-				Instanceof references deprecated class Webauthn\PublicKeyCredentialSource:
-				since 5.3, use CredentialRecord instead. Will be removed in 6.0.
-			'''
-			identifier: instanceof.deprecatedClass
-			count: 1
-			path: ../src/webauthn/src/CeremonyStep/CheckCredentialId.php
-
-		-
-			rawMessage: '''
-				Instanceof references deprecated class Webauthn\PublicKeyCredentialSource:
-				since 5.3, use CredentialRecord instead. Will be removed in 6.0.
-			'''
-			identifier: instanceof.deprecatedClass
-			count: 1
-			path: ../src/webauthn/src/CeremonyStep/CheckExtensions.php
-
-		-
-			rawMessage: '''
-				Instanceof references deprecated class Webauthn\PublicKeyCredentialSource:
-				since 5.3, use CredentialRecord instead. Will be removed in 6.0.
-			'''
-			identifier: instanceof.deprecatedClass
-			count: 1
-			path: ../src/webauthn/src/CeremonyStep/CheckHasAttestedCredentialData.php
-
-		-
-			rawMessage: '''
-				Instanceof references deprecated class Webauthn\PublicKeyCredentialSource:
-				since 5.3, use CredentialRecord instead. Will be removed in 6.0.
-			'''
-			identifier: instanceof.deprecatedClass
-			count: 1
-			path: ../src/webauthn/src/CeremonyStep/CheckMetadataStatement.php
-
-		-
-			rawMessage: '''
-				Instanceof references deprecated class Webauthn\PublicKeyCredentialSource:
-				since 5.3, use CredentialRecord instead. Will be removed in 6.0.
-			'''
-			identifier: instanceof.deprecatedClass
-			count: 1
-			path: ../src/webauthn/src/CeremonyStep/CheckRelyingPartyIdIdHash.php
-
-		-
-			rawMessage: '''
-				Instanceof references deprecated class Webauthn\PublicKeyCredentialSource:
-				since 5.3, use CredentialRecord instead. Will be removed in 6.0.
-			'''
-			identifier: instanceof.deprecatedClass
-			count: 1
-			path: ../src/webauthn/src/CeremonyStep/CheckSignature.php
-
-		-
-			rawMessage: '''
-				Instanceof references deprecated class Webauthn\PublicKeyCredentialSource:
-				since 5.3, use CredentialRecord instead. Will be removed in 6.0.
-			'''
-			identifier: instanceof.deprecatedClass
-			count: 1
-			path: ../src/webauthn/src/CeremonyStep/CheckTopOrigin.php
-
-		-
-			rawMessage: '''
-				Instanceof references deprecated class Webauthn\PublicKeyCredentialSource:
-				since 5.3, use CredentialRecord instead. Will be removed in 6.0.
-			'''
-			identifier: instanceof.deprecatedClass
-			count: 1
-			path: ../src/webauthn/src/CeremonyStep/CheckUserHandle.php
-
-		-
-			rawMessage: '''
-				Instanceof references deprecated class Webauthn\PublicKeyCredentialSource:
-				since 5.3, use CredentialRecord instead. Will be removed in 6.0.
-			'''
-			identifier: instanceof.deprecatedClass
-			count: 1
-			path: ../src/webauthn/src/CeremonyStep/CheckUserVerification.php
-
-		-
-			rawMessage: '''
-				Instanceof references deprecated class Webauthn\PublicKeyCredentialSource:
-				since 5.3, use CredentialRecord instead. Will be removed in 6.0.
-			'''
-			identifier: instanceof.deprecatedClass
-			count: 1
-			path: ../src/webauthn/src/CeremonyStep/CheckUserWasPresent.php
-
-		-
 			rawMessage: Coalesce operator ?? is unnecessary because the left side is always set and the right side is null.
 			identifier: nullCoalesce.unnecessary
 			count: 1
 			path: ../src/webauthn/src/ClientDataCollector/PaymentClientDataCollector.php
-
-		-
-			rawMessage: '''
-				Instanceof references deprecated class Webauthn\PublicKeyCredentialSource:
-				since 5.3, use CredentialRecord instead. Will be removed in 6.0.
-			'''
-			identifier: instanceof.deprecatedClass
-			count: 1
-			path: ../src/webauthn/src/Counter/ThrowExceptionIfInvalid.php
 
 		-
 			rawMessage: Coalesce operator ?? is unnecessary because the left side is always set and the right side is null.
@@ -506,33 +209,6 @@ parameters:
 			identifier: property.deprecated
 			count: 1
 			path: ../src/webauthn/src/Denormalizer/PublicKeyCredentialRpEntityDenormalizer.php
-
-		-
-			rawMessage: '''
-				Access to constant on deprecated class Webauthn\PublicKeyCredentialSource:
-				since 5.3, use CredentialRecord instead. Will be removed in 6.0.
-			'''
-			identifier: classConstant.deprecatedClass
-			count: 2
-			path: ../src/webauthn/src/Denormalizer/PublicKeyCredentialSourceDenormalizer.php
-
-		-
-			rawMessage: '''
-				Call to static method create() on deprecated class Webauthn\PublicKeyCredentialSource:
-				since 5.3, use CredentialRecord instead. Will be removed in 6.0.
-			'''
-			identifier: staticMethod.deprecatedClass
-			count: 1
-			path: ../src/webauthn/src/Denormalizer/PublicKeyCredentialSourceDenormalizer.php
-
-		-
-			rawMessage: '''
-				Instanceof references deprecated class Webauthn\PublicKeyCredentialSource:
-				since 5.3, use CredentialRecord instead. Will be removed in 6.0.
-			'''
-			identifier: instanceof.deprecatedClass
-			count: 2
-			path: ../src/webauthn/src/Denormalizer/PublicKeyCredentialSourceDenormalizer.php
 
 		-
 			rawMessage: 'Offset ''type'' on array{type: string} in isset() always exists and is not nullable.'

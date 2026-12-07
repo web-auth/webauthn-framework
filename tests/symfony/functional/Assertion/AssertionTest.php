@@ -11,7 +11,7 @@ use Symfony\Component\Serializer\SerializerInterface;
 use Webauthn\AuthenticationExtensions\AuthenticationExtensions;
 use Webauthn\AuthenticatorAssertionResponse;
 use Webauthn\AuthenticatorAssertionResponseValidator;
-use Webauthn\Bundle\Repository\PublicKeyCredentialSourceRepositoryInterface;
+use Webauthn\Bundle\Repository\CredentialRecordRepositoryInterface;
 use Webauthn\Bundle\Service\PublicKeyCredentialRequestOptionsFactory;
 use Webauthn\PublicKeyCredential;
 use Webauthn\PublicKeyCredentialDescriptor;
@@ -57,7 +57,7 @@ final class AssertionTest extends WebauthnTestCase
             'json'
         );
         $publicKeyCredentialSource = self::getContainer()->get(
-            PublicKeyCredentialSourceRepositoryInterface::class
+            CredentialRecordRepositoryInterface::class
         )->findOneByCredentialId($publicKeyCredential->rawId);
         $descriptor = $publicKeyCredential->getPublicKeyCredentialDescriptor();
         static::assertSame(PublicKeyCredentialDescriptor::CREDENTIAL_TYPE_PUBLIC_KEY, $descriptor->type);

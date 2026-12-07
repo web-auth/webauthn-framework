@@ -19,7 +19,6 @@ use Webauthn\AuthenticatorAttestationResponseValidator;
 use Webauthn\AuthenticatorResponse;
 use Webauthn\Bundle\Repository\CanRegisterUserEntity;
 use Webauthn\Bundle\Repository\CanSaveCredentialRecord;
-use Webauthn\Bundle\Repository\CanSaveCredentialSource;
 use Webauthn\Bundle\Repository\CredentialRecordRepositoryInterface;
 use Webauthn\Bundle\Repository\PublicKeyCredentialUserEntityRepositoryInterface;
 use Webauthn\Bundle\Security\Authentication\Exception\WebauthnAuthenticationFailureException;
@@ -30,7 +29,6 @@ use Webauthn\Exception\UnsupportedFeatureException;
 use Webauthn\PublicKeyCredential;
 use Webauthn\PublicKeyCredentialCreationOptions;
 use Webauthn\PublicKeyCredentialRequestOptions;
-use Webauthn\PublicKeyCredentialSource;
 use Webauthn\PublicKeyCredentialUserEntity;
 
 final readonly class WebauthnBadgeListener
@@ -167,8 +165,7 @@ final readonly class WebauthnBadgeListener
         if (! $this->credentialUserEntityRepository instanceof CanRegisterUserEntity) {
             throw UnsupportedFeatureException::create('The user entity repository does not support registration.');
         }
-        if (! $this->publicKeyCredentialSourceRepository instanceof CanSaveCredentialRecord
-            && ! $this->publicKeyCredentialSourceRepository instanceof CanSaveCredentialSource) {
+        if (! $this->publicKeyCredentialSourceRepository instanceof CanSaveCredentialRecord) {
             throw UnsupportedFeatureException::create(
                 'The credential source repository does not support registration.'
             );
@@ -222,12 +219,6 @@ final readonly class WebauthnBadgeListener
     {
         if ($this->publicKeyCredentialSourceRepository instanceof CanSaveCredentialRecord) {
             $this->publicKeyCredentialSourceRepository->saveCredentialRecord($credentialRecord);
-            return;
-        }
-        if ($this->publicKeyCredentialSourceRepository instanceof CanSaveCredentialSource) {
-            $this->publicKeyCredentialSourceRepository->saveCredentialSource(
-                PublicKeyCredentialSource::fromCredentialRecord($credentialRecord)
-            );
         }
     }
 }

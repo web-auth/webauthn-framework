@@ -9,10 +9,10 @@ use const JSON_UNESCAPED_SLASHES;
 use PHPUnit\Framework\Attributes\Test;
 use Symfony\Component\Uid\Uuid;
 use Webauthn\CeremonyStep\CheckAllowedOrigins;
+use Webauthn\CredentialRecord;
 use Webauthn\Exception\AuthenticatorResponseVerificationException;
 use Webauthn\PublicKeyCredential;
 use Webauthn\PublicKeyCredentialRequestOptions;
-use Webauthn\PublicKeyCredentialSource;
 use Webauthn\Tests\AbstractTestCase;
 
 final class CheckAllowedOriginsTest extends AbstractTestCase
@@ -444,7 +444,7 @@ final class CheckAllowedOriginsTest extends AbstractTestCase
             ->deserialize($json, PublicKeyCredential::class, 'json');
     }
 
-    private function getPublicKeyCredentialSource(): PublicKeyCredentialSource
+    private function getPublicKeyCredentialSource(): CredentialRecord
     {
         return $this->createPublicKeyCredentialSource(
             base64_decode(

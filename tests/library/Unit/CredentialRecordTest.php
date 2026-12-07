@@ -9,7 +9,6 @@ use Symfony\Component\Serializer\Normalizer\AbstractObjectNormalizer;
 use Symfony\Component\Uid\Uuid;
 use Webauthn\CredentialRecord;
 use Webauthn\PublicKeyCredentialDescriptor;
-use Webauthn\PublicKeyCredentialSource;
 use Webauthn\Tests\AbstractTestCase;
 use Webauthn\TrustPath\EmptyTrustPath;
 
@@ -131,37 +130,6 @@ final class CredentialRecordTest extends AbstractTestCase
 
         static::assertInstanceOf(CredentialRecord::class, $deserialized);
         static::assertNull($deserialized->rpId);
-    }
-
-    #[Test]
-    public function publicKeyCredentialSourceExtendsCredentialRecord(): void
-    {
-        $credentialId = 'credential-id';
-        $userHandle = 'user-handle';
-        $counter = 10;
-        $aaguid = Uuid::v4();
-        $publicKey = 'public-key';
-
-        $pkcs = new PublicKeyCredentialSource(
-            $credentialId,
-            PublicKeyCredentialDescriptor::CREDENTIAL_TYPE_PUBLIC_KEY,
-            [],
-            'none',
-            EmptyTrustPath::create(),
-            $aaguid,
-            $publicKey,
-            $userHandle,
-            $counter
-        );
-
-        // PublicKeyCredentialSource extends CredentialRecord
-        static::assertInstanceOf(PublicKeyCredentialSource::class, $pkcs);
-        static::assertInstanceOf(CredentialRecord::class, $pkcs);
-
-        // It has the same properties (inherited from CredentialRecord)
-        static::assertSame($credentialId, $pkcs->publicKeyCredentialId);
-        static::assertSame($userHandle, $pkcs->userHandle);
-        static::assertSame($counter, $pkcs->counter);
     }
 
     #[Test]
