@@ -127,6 +127,13 @@ webauthn:
     - 'https://webauthn.spomky-labs.com'
     - 'https://spomky-webauthn.herokuapp.com'
   allow_subdomains: false
+  related_origins:
+    origins:
+      - 'https://localhost'
+      - 'https://localhost:8443'
+      - 'https://bar.acme'
+      - 'https://webauthn.spomky-labs.com'
+      - 'https://spomky-webauthn.herokuapp.com'
   controllers:
     enabled: true
     creation:
