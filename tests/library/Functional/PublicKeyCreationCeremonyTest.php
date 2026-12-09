@@ -4,11 +4,21 @@ declare(strict_types=1);
 
 namespace Webauthn\Tests\Functional;
 
+use CBOR\ByteStringObject;
+use CBOR\MapObject;
+use CBOR\NegativeIntegerObject;
+use CBOR\UnsignedIntegerObject;
+use Cose\Algorithms;
+use Cose\Key\Key;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use Webauthn\AuthenticatorAttestationResponse;
+use Webauthn\Exception\AuthenticatorResponseVerificationException;
 use Webauthn\PublicKeyCredential;
 use Webauthn\PublicKeyCredentialCreationOptions;
+use Webauthn\PublicKeyCredentialParameters;
+use Webauthn\PublicKeyCredentialRpEntity;
+use Webauthn\PublicKeyCredentialUserEntity;
 use Webauthn\Tests\AbstractTestCase;
 
 /**
@@ -39,6 +49,50 @@ final class PublicKeyCreationCeremonyTest extends AbstractTestCase
         // Then
         static::assertSame(hex2bin($keyId), $source->publicKeyCredentialId);
         static::assertSame($type, $source->attestationType);
+    }
+
+    #[Test]
+    #[DataProvider('credentialKeys')]
+    public function registrationChecksTheShapeOfAnMlDsaCredential(
+        int $type,
+        int $algorithm,
+        int $length,
+        bool $valid
+    ): void {
+        $options = PublicKeyCredentialCreationOptions::create(
+            PublicKeyCredentialRpEntity::create('Example', 'localhost'),
+            PublicKeyCredentialUserEntity::create('alice', 'alice', 'Alice'),
+            'challenge',
+            [PublicKeyCredentialParameters::createPk($algorithm)]
+        );
+        $key = MapObject::create()
+            ->add(UnsignedIntegerObject::create(Key::TYPE), UnsignedIntegerObject::create($type))
+            ->add(UnsignedIntegerObject::create(Key::ALG), NegativeIntegerObject::create($algorithm))
+            ->add(NegativeIntegerObject::create(-1), ByteStringObject::create(str_repeat("\x01", $length)));
+        $credential = $this->getSerializer()->deserialize(
+            SoftwareAuthenticator::none('challenge', $key),
+            PublicKeyCredential::class,
+            'json'
+        );
+        static::assertInstanceOf(AuthenticatorAttestationResponse::class, $credential->response);
+        if (! $valid) {
+            $this->expectException(AuthenticatorResponseVerificationException::class);
+        }
+        $record = $this->getAuthenticatorAttestationResponseValidator()->check($credential->response, $options, 'localhost');
+        static::assertSame((string) $key, $record->credentialPublicKey);
+    }
+
+    /**
+     * @return iterable<string, array{int, int, int, bool}>
+     */
+    public static function credentialKeys(): iterable
+    {
+        yield 'ML-DSA-44' => [Key::TYPE_AKP, Algorithms::COSE_ALGORITHM_ML_DSA_44, 1312, true];
+        yield 'AKP claiming ES256' => [Key::TYPE_AKP, Algorithms::COSE_ALGORITHM_ES256, 1312, false];
+        yield 'AKP claiming RS256' => [Key::TYPE_AKP, Algorithms::COSE_ALGORITHM_RS256, 1312, false];
+        yield 'EC2 claiming ML-DSA' => [Key::TYPE_EC2, Algorithms::COSE_ALGORITHM_ML_DSA_44, 1312, false];
+        yield 'wrong parameter set' => [Key::TYPE_AKP, Algorithms::COSE_ALGORITHM_ML_DSA_65, 1312, false];
+        yield 'truncated public key' => [Key::TYPE_AKP, Algorithms::COSE_ALGORITHM_ML_DSA_44, 1311, false];
     }
 
     public static function getPublicKeyCredentialCreationOptions(): iterable

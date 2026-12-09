@@ -7,9 +7,11 @@ namespace Webauthn\CeremonyStep;
 use CBOR\Decoder;
 use CBOR\Normalizable;
 use Cose\Algorithms;
+use Cose\Key\AkpKey;
 use Cose\Key\Key;
 use function count;
 use function in_array;
+use InvalidArgumentException;
 use function is_array;
 use function sprintf;
 use function trigger_deprecation;
@@ -59,6 +61,23 @@ class CheckAlgorithm implements CeremonyStep
         in_array($coseKey->alg(), $algorithms, true) || throw AuthenticatorResponseVerificationException::create(
             sprintf('Invalid algorithm. Expected one of %s but got %d', implode(', ', $algorithms), $coseKey->alg())
         );
+
+        // RFC 9964 sections 3 and 5. With "none" attestation no signature verifier
+        // gets a chance to check the credential key before the RP stores it.
+        $mlDsa = in_array($coseKey->alg(), [
+            Algorithms::COSE_ALGORITHM_ML_DSA_44,
+            Algorithms::COSE_ALGORITHM_ML_DSA_65,
+            Algorithms::COSE_ALGORITHM_ML_DSA_87,
+        ], true);
+        if ($mlDsa) {
+            try {
+                AkpKey::create($coseKey->getData());
+            } catch (InvalidArgumentException $exception) {
+                throw AuthenticatorResponseVerificationException::create($exception->getMessage(), $exception);
+            }
+        } elseif ($coseKey->typeIs(Key::TYPE_AKP)) {
+            throw AuthenticatorResponseVerificationException::create('Unsupported credential algorithm for an AKP key.');
+        }
     }
 
     private function getCoseKey(string $credentialPublicKey): Key
