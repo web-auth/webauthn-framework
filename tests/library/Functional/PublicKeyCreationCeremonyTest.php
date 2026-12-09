@@ -82,7 +82,9 @@ final class PublicKeyCreationCeremonyTest extends AbstractTestCase
         static::assertSame((string) $key, $record->credentialPublicKey);
     }
 
-    /** @return iterable<string, array{int, int, int, bool}> */
+    /**
+     * @return iterable<string, array{int, int, int, bool}>
+     */
     public static function credentialKeys(): iterable
     {
         yield 'ML-DSA-44' => [Key::TYPE_AKP, Algorithms::COSE_ALGORITHM_ML_DSA_44, 1312, true];
