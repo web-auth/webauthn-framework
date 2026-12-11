@@ -111,7 +111,7 @@ does not match the CI:
   chosen by the attacker.
 - Medium: an origin check bypass that needs control of another scheme, port or subdomain of an allowed host; direct
   username enumeration; secrets, credential material or personal data in the logs; a single unauthenticated request
-  that costs the server disproportionately (deeply nested CBOR, oversized certificate chains, unbounded loops).
+  that costs the server disproportionately (oversized certificate chains, unbounded loops).
 - Low: a defense in depth weakened under a documented misconfiguration (fake credentials, counter); a user
   verification downgrade that still needs physical possession of the victim's authenticator; disclosure of
   non-sensitive internals; a denial of service that needs sustained traffic.
