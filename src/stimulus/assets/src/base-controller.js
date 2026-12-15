@@ -10,6 +10,79 @@ import {
 
 import { dispatchSignals } from './signals.js';
 
+const isDictionary = (value) => Object.prototype.toString.call(value) === '[object Object]';
+const hasOwn = (dictionary, name) => Object.prototype.hasOwnProperty.call(dictionary, name);
+
+function readBrowserBoundSignature(results, allowBuffer = false) {
+    if (results === undefined) {
+        return;
+    }
+    if (!isDictionary(results)) {
+        throw new TypeError('Expected an object for client extension results.');
+    }
+    if (!hasOwn(results, 'payment')) {
+        return;
+    }
+    const { payment } = results;
+    if (!isDictionary(payment)) {
+        throw new TypeError('Expected an object for the payment extension result.');
+    }
+    if (!hasOwn(payment, 'browserBoundSignature')) {
+        return;
+    }
+    const proof = payment.browserBoundSignature;
+    if (!isDictionary(proof) || !hasOwn(proof, 'signature')) {
+        throw new TypeError('Expected a browser-bound signature.');
+    }
+    const { signature } = proof;
+    if (allowBuffer && signature instanceof ArrayBuffer && signature.byteLength > 0) {
+        // Read the live bytes before toJSON() can transform the extension results.
+        return new Uint8Array(signature.slice(0));
+    }
+
+    // The existing verifier accepts both alphabets and optional padding.
+    if (
+        typeof signature !== 'string' ||
+        signature.trim() !== signature ||
+        !/^(?:[A-Za-z0-9_-]+|[A-Za-z0-9+/]+)={0,2}$/.test(signature)
+    ) {
+        throw new TypeError('Invalid browser-bound signature encoding.');
+    }
+    const base64 = signature.replace(/-/g, '+').replace(/_/g, '/');
+    return Uint8Array.from(atob(base64), (character) => character.charCodeAt(0));
+}
+
+function serializePaymentRegistration(credential) {
+    const liveSignature = readBrowserBoundSignature(credential.getClientExtensionResults(), true);
+    const json = credential.toJSON();
+    const serializedSignature = readBrowserBoundSignature(json.clientExtensionResults);
+    if (!liveSignature) {
+        return json;
+    }
+    if (serializedSignature) {
+        if (
+            liveSignature.length !== serializedSignature.length ||
+            liveSignature.some((byte, index) => byte !== serializedSignature[index])
+        ) {
+            throw new TypeError('Conflicting browser-bound signatures.');
+        }
+        return json;
+    }
+
+    // Some browsers omit the payment result in toJSON(). Recover only its signature.
+    const results = json.clientExtensionResults;
+    return {
+        ...json,
+        clientExtensionResults: {
+            ...results,
+            payment: {
+                ...results?.payment,
+                browserBoundSignature: { signature: bufferToBase64URLString(liveSignature.buffer) },
+            },
+        },
+    };
+}
+
 /**
  * @typedef {import('@simplewebauthn/browser').PublicKeyCredentialCreationOptionsJSON} PublicKeyCredentialCreationOptionsJSON
  * @typedef {import('@simplewebauthn/browser').PublicKeyCredentialRequestOptionsJSON} PublicKeyCredentialRequestOptionsJSON
@@ -445,6 +518,7 @@ export default class BaseController extends Controller {
      * @returns {Promise<Object>} JSON-serialised credential (via credential.toJSON())
      */
     async _nativeCreate(optionsJSON, extras = {}) {
+        const isPayment = optionsJSON.extensions?.payment?.isPayment === true;
         const publicKey = PublicKeyCredential.parseCreationOptionsFromJSON(optionsJSON);
         const credential = await navigator.credentials.create({
             publicKey,
@@ -454,7 +528,7 @@ export default class BaseController extends Controller {
         if (credential === null) {
             throw new Error('navigator.credentials.create() returned null');
         }
-        return credential.toJSON();
+        return isPayment ? serializePaymentRegistration(credential) : credential.toJSON();
     }
 
     /**

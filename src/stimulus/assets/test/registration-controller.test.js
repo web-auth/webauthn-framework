@@ -4,6 +4,8 @@ import { Application } from '@hotwired/stimulus';
 import { getByTestId, waitFor } from '@testing-library/dom';
 import { clearDOM, mountDOM } from '@symfony/stimulus-testing';
 import * as SimpleWebAuthnBrowser from '@simplewebauthn/browser';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import RegistrationController from '../src/registration-controller';
 
 // Mock @simplewebauthn/browser but keep base64 helpers + WebAuthnError real so PRF
@@ -1167,6 +1169,349 @@ describe('RegistrationController', () => {
                 expect(createMock).toHaveBeenCalledTimes(1);
             });
             expect(createMock.mock.calls[0][0].mediation).toBe('conditional');
+        });
+
+        describe('SPC registration serialization', () => {
+            const fixturePath = resolve(__dirname, '../../../../tests/fixtures/spc/registration-with-bbk.json');
+            const fixture = JSON.parse(readFileSync(fixturePath, 'utf8'));
+            const expected = fixture.credential;
+            const signature = expected.clientExtensionResults.payment.browserBoundSignature.signature;
+            const standardBase64 = Buffer.from(signature, 'base64url').toString('base64');
+            const liveBuffer = () => Uint8Array.from(Buffer.from(signature, 'base64url')).buffer;
+            const proof = (value) => ({ payment: { browserBoundSignature: { signature: value } } });
+            const conflictingProof = () => {
+                const bytes = Buffer.from(signature, 'base64url');
+                bytes[0] ^= 1;
+                return proof(bytes.toString('base64url'));
+            };
+
+            const mockNative = (parsers = ['creation', 'request']) => {
+                const parseCreation = jest.fn((optionsJSON) => ({ ...optionsJSON, challenge: new ArrayBuffer(32) }));
+                const parseRequest = jest.fn();
+                const create = jest.fn();
+                Object.defineProperty(globalThis, 'PublicKeyCredential', {
+                    value: {
+                        ...(parsers.includes('creation') ? { parseCreationOptionsFromJSON: parseCreation } : {}),
+                        ...(parsers.includes('request') ? { parseRequestOptionsFromJSON: parseRequest } : {}),
+                    },
+                    configurable: true,
+                });
+                Object.defineProperty(globalThis, 'navigator', {
+                    value: { credentials: { create } },
+                    configurable: true,
+                });
+                return { parseCreation, parseRequest, create };
+            };
+
+            const mockCredential = (live, json) => {
+                const getClientExtensionResults = jest.fn(() => live);
+                const toJSON = jest.fn(() => json);
+                return { getClientExtensionResults, toJSON };
+            };
+
+            const register = async ({
+                options = fixture.options.default,
+                transport = 'post',
+                conditional = false,
+                redirect = false,
+            } = {}) => {
+                const form = getByTestId(container, 'registration-form');
+                form.setAttribute('data-webauthn--registration-submit-via-form-value', String(transport === 'form'));
+                form.setAttribute('data-webauthn--registration-auto-register-value', String(conditional));
+                if (redirect) {
+                    form.setAttribute('data-webauthn--registration-success-redirect-uri-value', '/done');
+                }
+                form.submit = jest.fn();
+                const onCredential = jest.fn();
+                const onError = jest.fn();
+                form.addEventListener('webauthn:registration:credential', onCredential);
+                form.addEventListener('webauthn:registration:error', onError);
+                fetchMock
+                    .mockResolvedValue({ ok: true, json: async () => ({ verified: true }) })
+                    .mockResolvedValueOnce({ ok: true, json: async () => options });
+                const connection = waitForConnection(form);
+                application = startStimulus();
+                await connection;
+                submitForm(form);
+
+                return {
+                    onCredential,
+                    onError,
+                    submit: form.submit,
+                    result: form.querySelector('[data-webauthn--registration-target="result"]'),
+                };
+            };
+
+            const waitForSubmission = async (transport, { submit, result }) => {
+                if (transport === 'form') {
+                    await waitFor(() => {
+                        if (submit.mock.calls.length === 0) {
+                            throw new Error('Waiting for form submission');
+                        }
+                    });
+                    return JSON.parse(result.value);
+                }
+                await waitFor(() => {
+                    if (fetchMock.mock.calls.length < 2) {
+                        throw new Error('Waiting for verification POST');
+                    }
+                });
+                return JSON.parse(fetchMock.mock.calls[1][1].body);
+            };
+
+            it.each([
+                ['post', 'default', {}],
+                ['form', 'explicit', { payment: {} }],
+                ['form', 'default', { payment: {} }],
+                ['post', 'explicit', {}],
+            ])('recovers the missing signature on %s with %s preferences', async (transport, variant, extensions) => {
+                const { create, parseCreation, parseRequest } = mockNative();
+                const json = {
+                    ...expected,
+                    clientExtensionResults: { ...extensions, credProps: { rk: true } },
+                };
+                const credential = mockCredential(
+                    { ...proof(liveBuffer()), credProps: { rk: false }, unrelated: 'live-only' },
+                    json
+                );
+                create.mockResolvedValue(credential);
+                const flow = await register({ options: fixture.options[variant], transport });
+
+                const payload = await waitForSubmission(transport, flow);
+                expect(payload).toEqual({
+                    ...expected,
+                    clientExtensionResults: { ...proof(signature), credProps: { rk: true } },
+                });
+                expect(flow.onError).not.toHaveBeenCalled();
+                expect(flow.onCredential).toHaveBeenCalledTimes(1);
+                expect(flow.submit).toHaveBeenCalledTimes(transport === 'form' ? 1 : 0);
+                expect(fetchMock).toHaveBeenCalledTimes(transport === 'form' ? 1 : 2);
+                expect(parseCreation).toHaveBeenCalledWith(fixture.options[variant]);
+                expect(parseRequest).not.toHaveBeenCalled();
+                expect(create).toHaveBeenCalledTimes(1);
+                expect(create).toHaveBeenCalledWith({
+                    publicKey: { ...fixture.options[variant], challenge: expect.any(ArrayBuffer) },
+                    signal: expect.any(AbortSignal),
+                });
+                expect(credential.getClientExtensionResults).toHaveBeenCalledTimes(1);
+                expect(credential.toJSON).toHaveBeenCalledTimes(1);
+                expect(credential.getClientExtensionResults.mock.invocationCallOrder[0]).toBeLessThan(
+                    credential.toJSON.mock.invocationCallOrder[0]
+                );
+                expect(json.clientExtensionResults).toEqual({ ...extensions, credProps: { rk: true } });
+                expect(SimpleWebAuthnBrowser.startRegistration).not.toHaveBeenCalled();
+            });
+
+            it.each([
+                ['serialized proof only', 'post', () => ({}), () => proof(signature), proof(signature)],
+                [
+                    'equivalent encodings',
+                    'form',
+                    () => proof(liveBuffer()),
+                    () => proof(standardBase64),
+                    proof(standardBase64),
+                ],
+                ['live string recovery', 'post', () => proof(standardBase64), () => undefined, proof(signature)],
+                ['missing proof', 'post', () => ({}), () => undefined, undefined],
+                ['empty payment dictionary', 'post', () => ({ payment: {} }), () => ({ payment: {} }), { payment: {} }],
+            ])(
+                'handles %s without rewriting the signed response',
+                async (_label, transport, live, serialized, result) => {
+                    const { create } = mockNative();
+                    const json = { ...expected };
+                    delete json.clientExtensionResults;
+                    const results = serialized();
+                    const credential = mockCredential(
+                        live(),
+                        results === undefined ? json : { ...json, clientExtensionResults: results }
+                    );
+                    create.mockResolvedValue(credential);
+
+                    const flow = await register({ transport });
+                    const payload = await waitForSubmission(transport, flow);
+
+                    expect(payload).toEqual(result === undefined ? json : { ...json, clientExtensionResults: result });
+                    expect(flow.onError).not.toHaveBeenCalled();
+                }
+            );
+
+            it.each(['post', 'form'])(
+                'keeps PRF secrets out of the %s payload after recovering the signature',
+                async (transport) => {
+                    const { create } = mockNative();
+                    const prf = { enabled: true, results: { first: 'AQID' } };
+                    create.mockResolvedValue(
+                        mockCredential(proof(liveBuffer()), { ...expected, clientExtensionResults: { prf } })
+                    );
+
+                    const flow = await register({ transport });
+                    const payload = await waitForSubmission(transport, flow);
+
+                    expect(flow.onCredential).toHaveBeenCalledWith(
+                        expect.objectContaining({
+                            detail: {
+                                credential: {
+                                    ...expected,
+                                    clientExtensionResults: {
+                                        ...proof(signature),
+                                        prf: { enabled: true, results: { first: 'AQID' } },
+                                    },
+                                },
+                            },
+                        })
+                    );
+                    expect(payload).toEqual({
+                        ...expected,
+                        clientExtensionResults: { ...proof(signature), prf: { enabled: true } },
+                    });
+                }
+            );
+
+            it('snapshots the live proof before native serialization', async () => {
+                const { create } = mockNative();
+                const buffer = liveBuffer();
+                const credential = mockCredential(proof(buffer), {});
+                credential.toJSON.mockImplementation(() => {
+                    new Uint8Array(buffer).fill(0);
+                    return { ...expected, clientExtensionResults: {} };
+                });
+                create.mockResolvedValue(credential);
+
+                const flow = await register();
+
+                expect(await waitForSubmission('post', flow)).toEqual(expected);
+            });
+
+            describe.each(['post', 'form'])('invalid proof on %s transport', (transport) => {
+                afterEach(() => {
+                    jest.restoreAllMocks();
+                });
+
+                it.each([
+                    ['different signature lengths', () => proof(liveBuffer()), () => proof('AQID')],
+                    ['conflicting bytes of the same length', () => proof(liveBuffer()), conflictingProof],
+                    ['null live results', () => null, () => proof(signature)],
+                    ['list of live results', () => [], () => proof(signature)],
+                    ['null live payment', () => ({ payment: null }), () => proof(signature)],
+                    ['empty live buffer', () => proof(new ArrayBuffer(0)), () => proof(signature)],
+                    ['null serialized results', () => proof(liveBuffer()), () => null],
+                    ['list of serialized payment fields', () => proof(liveBuffer()), () => ({ payment: [] })],
+                    [
+                        'null signature dictionary',
+                        () => proof(liveBuffer()),
+                        () => ({ payment: { browserBoundSignature: null } }),
+                    ],
+                    [
+                        'missing signature member',
+                        () => proof(liveBuffer()),
+                        () => ({ payment: { browserBoundSignature: {} } }),
+                    ],
+                    ['empty serialized signature', () => proof(liveBuffer()), () => proof('')],
+                    ['mixed encodings', () => proof(liveBuffer()), () => proof('A_-+')],
+                    ['malformed padding', () => proof(liveBuffer()), () => proof('AA=')],
+                    ['whitespace after the signature', () => proof(liveBuffer()), () => proof(signature + '\n')],
+                ])('stops on %s', async (_label, live, serialized) => {
+                    const { create } = mockNative();
+                    const redirect = jest.spyOn(RegistrationController.prototype, '_redirect');
+                    create.mockResolvedValue(
+                        mockCredential(live(), { ...expected, clientExtensionResults: serialized() })
+                    );
+
+                    const flow = await register({ transport, redirect: true });
+
+                    await waitFor(() => expect(flow.onError).toHaveBeenCalledTimes(1));
+                    expect(flow.onError.mock.calls[0][0].detail).toEqual({ error: expect.anything() });
+                    expect(flow.onCredential).not.toHaveBeenCalled();
+                    expect(flow.submit).not.toHaveBeenCalled();
+                    expect(flow.result.value).toBe('');
+                    expect(fetchMock).toHaveBeenCalledTimes(1);
+                    expect(redirect).not.toHaveBeenCalled();
+                    expect(create).toHaveBeenCalledTimes(1);
+                    expect(SimpleWebAuthnBrowser.startRegistration).not.toHaveBeenCalled();
+                });
+            });
+
+            it.each([
+                ['no extension', {}],
+                ['no flag', { payment: {} }],
+                ['false', { payment: { isPayment: false } }],
+                ['null', { payment: { isPayment: null } }],
+                ['string', { payment: { isPayment: 'true' } }],
+                ['integer', { payment: { isPayment: 1 } }],
+            ])('leaves native ordinary registration unchanged with %s', async (_label, extensions) => {
+                const { create } = mockNative();
+                const json = { ...expected, clientExtensionResults: {} };
+                const credential = mockCredential(proof(liveBuffer()), json);
+                create.mockResolvedValue(credential);
+
+                const flow = await register({ options: { ...fixture.options.default, extensions } });
+
+                expect(await waitForSubmission('post', flow)).toEqual(json);
+                expect(credential.getClientExtensionResults).not.toHaveBeenCalled();
+                expect(credential.toJSON).toHaveBeenCalledTimes(1);
+            });
+
+            it.each([
+                ['creation parser only', ['creation']],
+                ['request parser only', ['request']],
+                ['neither native parser', []],
+            ])('keeps SimpleWebAuthn buffer handling with %s', async (_label, parsers) => {
+                const { create, parseCreation } = mockNative(parsers);
+                SimpleWebAuthnBrowser.startRegistration.mockResolvedValueOnce({
+                    ...expected,
+                    clientExtensionResults: proof(liveBuffer()),
+                });
+
+                const flow = await register();
+
+                expect(await waitForSubmission('post', flow)).toEqual(expected);
+                expect(SimpleWebAuthnBrowser.startRegistration).toHaveBeenCalledTimes(1);
+                expect(create).not.toHaveBeenCalled();
+                expect(parseCreation).not.toHaveBeenCalled();
+            });
+
+            it('supports conditional registration with preferred resident keys', async () => {
+                const { create, parseCreation } = mockNative();
+                const options = {
+                    ...fixture.options.default,
+                    authenticatorSelection: {
+                        authenticatorAttachment: 'platform',
+                        userVerification: 'required',
+                        residentKey: 'preferred',
+                    },
+                };
+                create.mockResolvedValue(
+                    mockCredential(proof(liveBuffer()), { ...expected, clientExtensionResults: {} })
+                );
+
+                const flow = await register({ options, conditional: true });
+
+                expect(await waitForSubmission('post', flow)).toEqual(expected);
+                expect(parseCreation).toHaveBeenCalledWith(options);
+                expect(create.mock.calls[0][0].mediation).toBe('conditional');
+            });
+
+            it.each([
+                [
+                    'cancellation',
+                    (create) => create.mockRejectedValue(new DOMException('Aborted', 'AbortError')),
+                    'Aborted',
+                ],
+                ['null credential', (create) => create.mockResolvedValue(null), 'returned null'],
+            ])('preserves %s without submission or a second ceremony', async (_label, finish, reason) => {
+                const { create } = mockNative();
+                finish(create);
+
+                const flow = await register();
+
+                await waitFor(() => expect(flow.onError).toHaveBeenCalledTimes(1));
+                expect(flow.onError.mock.calls[0][0].detail.error.message).toContain(reason);
+                expect(flow.onCredential).not.toHaveBeenCalled();
+                expect(flow.submit).not.toHaveBeenCalled();
+                expect(fetchMock).toHaveBeenCalledTimes(1);
+                expect(create).toHaveBeenCalledTimes(1);
+                expect(SimpleWebAuthnBrowser.startRegistration).not.toHaveBeenCalled();
+            });
         });
     });
 });
