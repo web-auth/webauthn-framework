@@ -128,10 +128,10 @@ final class WebauthnCreationOptionsBuilder extends AbstractWebauthnOptionsBuilde
     ): PublicKeyCredentialOptions {
         $userEntity ?? throw new LogicException('A user entity is required for creation options.');
 
-        $excludeCredentials = $this->hideExistingCredentials ? [] : array_map(
+        $excludeCredentials = $this->hideExistingCredentials ? [] : array_values(array_map(
             static fn (CredentialRecord $record): PublicKeyCredentialDescriptor => $record->getPublicKeyCredentialDescriptor(),
             $this->credentialRepository->findAllForUserEntity($userEntity),
-        );
+        ));
 
         $authenticatorSelection = $this->authenticatorSelection;
         $attestation = $this->attestation;

@@ -194,10 +194,10 @@ final class WebauthnRequestOptionsBuilder extends AbstractWebauthnOptionsBuilder
             return [];
         }
 
-        $allowCredentials = $userEntity === null ? [] : array_map(
+        $allowCredentials = $userEntity === null ? [] : array_values(array_map(
             static fn (CredentialRecord $record): PublicKeyCredentialDescriptor => $record->getPublicKeyCredentialDescriptor(),
             $this->credentialRepository->findAllForUserEntity($userEntity),
-        );
+        ));
 
         if ($allowCredentials === []
             && $this->fakeCredentialGenerator !== null

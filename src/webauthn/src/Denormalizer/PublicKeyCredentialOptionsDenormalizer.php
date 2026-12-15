@@ -204,14 +204,22 @@ final class PublicKeyCredentialOptionsDenormalizer implements DenormalizerInterf
                 ),
                 'attestation' => $object->attestation,
                 'attestationFormats' => count($object->attestationFormats) === 0 ? null : $object->attestationFormats,
-                'excludeCredentials' => $this->normalizer->normalize($object->excludeCredentials, $format, $context),
+                'excludeCredentials' => $this->normalizer->normalize(
+                    array_values($object->excludeCredentials),
+                    $format,
+                    $context
+                ),
             ];
         }
         if ($object instanceof PublicKeyCredentialRequestOptions) {
             $json = [
                 ...$json,
                 'rpId' => $object->rpId,
-                'allowCredentials' => $this->normalizer->normalize($object->allowCredentials, $format, $context),
+                'allowCredentials' => $this->normalizer->normalize(
+                    array_values($object->allowCredentials),
+                    $format,
+                    $context
+                ),
                 'userVerification' => $object->userVerification,
                 'uiMode' => $object->uiMode,
                 'attestation' => $object->attestation,

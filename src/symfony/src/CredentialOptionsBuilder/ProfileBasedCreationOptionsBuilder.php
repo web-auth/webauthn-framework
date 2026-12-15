@@ -138,16 +138,16 @@ final readonly class ProfileBasedCreationOptionsBuilder implements PublicKeyCred
     }
 
     /**
-     * @return PublicKeyCredentialDescriptor[]
+     * @return list<PublicKeyCredentialDescriptor>
      */
     private function getCredentials(PublicKeyCredentialUserEntity $userEntity): array
     {
         $credentialSources = $this->credentialSourceRepository->findAllForUserEntity($userEntity);
 
-        return array_map(
+        return array_values(array_map(
             static fn (CredentialRecord $credential): PublicKeyCredentialDescriptor => $credential->getPublicKeyCredentialDescriptor(),
             $credentialSources
-        );
+        ));
     }
 
     private function getServerPublicKeyCredentialCreationOptionsRequest(
