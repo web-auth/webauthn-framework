@@ -4,15 +4,21 @@ declare(strict_types=1);
 
 namespace Webauthn\CeremonyStep;
 
+use Closure;
 use Cose\Algorithm\Manager;
 use Cose\Algorithm\Signature\ECDSA\ES256;
 use Cose\Algorithm\Signature\FullySpecified\ESP256;
 use Cose\Algorithm\Signature\RSA\RS256;
+use Psr\Clock\ClockInterface;
 use Psr\EventDispatcher\EventDispatcherInterface;
+use Symfony\Component\Clock\NativeClock;
 use Webauthn\AttestationStatement\AttestationStatementSupportManager;
 use Webauthn\AttestationStatement\NoneAttestationStatementSupport;
 use Webauthn\AuthenticationExtensions\ExtensionOutputCheckerHandler;
+use Webauthn\AuthenticationExtensions\PaymentExtensionOutputChecker;
+use Webauthn\ClientDataCollector\ClientDataCollector;
 use Webauthn\ClientDataCollector\ClientDataCollectorManager;
+use Webauthn\ClientDataCollector\WebauthnAuthenticationCollector;
 use Webauthn\Counter\CounterChecker;
 use Webauthn\Counter\ThrowExceptionIfInvalid;
 use Webauthn\Event\CanDispatchEvents;
@@ -20,7 +26,11 @@ use Webauthn\Event\NullEventDispatcher;
 use Webauthn\MetadataService\CertificateChain\CertificateChainValidator;
 use Webauthn\MetadataService\MetadataStatementRepository;
 use Webauthn\MetadataService\StatusReportRepository;
+use Webauthn\PublicKeyCredentialCreationOptions;
+use Webauthn\PublicKeyCredentialRequestOptions;
 use Webauthn\SecurePaymentConfirmation\BrowserBoundSignatureVerifier;
+use Webauthn\SecurePaymentConfirmation\SpcInputValidation;
+use Webauthn\SecurePaymentConfirmation\SpcVerifier;
 
 final class CeremonyStepManagerFactory implements CanDispatchEvents
 {
@@ -62,6 +72,8 @@ final class CeremonyStepManagerFactory implements CanDispatchEvents
     private null|ClientDataCollectorManager $clientDataCollectorManager = null;
 
     private EventDispatcherInterface $eventDispatcher;
+
+    private bool $strictSpc = false;
 
     public function __construct()
     {
@@ -185,6 +197,48 @@ final class CeremonyStepManagerFactory implements CanDispatchEvents
     }
 
     /**
+     * Create an isolated SPC verifier using the current ceremony configuration.
+     * Custom counter checkers used here must redact credential identifiers, counters and proof data from their logs.
+     */
+    public function spcVerifier(?ClockInterface $clock = null): SpcVerifier
+    {
+        return new SpcVerifier(clone $this, $this->eventDispatcher, $clock ?? new NativeClock());
+    }
+
+    /**
+     * @internal Build the per-call ceremony after the SPC verifier has checked intent and context.
+     * @param (Closure(): void)|null $onClientDataBindingVerified
+     */
+    public function spcCeremony(
+        PublicKeyCredentialCreationOptions|PublicKeyCredentialRequestOptions $options,
+        ?ClientDataCollector $paymentCollector = null,
+        ?Closure $onClientDataBindingVerified = null,
+    ): CeremonyStepManager {
+        $factory = clone $this;
+        $factory->strictSpc = true;
+        $factory->extensionOutputCheckerHandler = clone $this->extensionOutputCheckerHandler;
+        $factory->extensionOutputCheckerHandler->add(new PaymentExtensionOutputChecker());
+        if ($factory->counterChecker instanceof ThrowExceptionIfInvalid) {
+            // The default checker on the scoped factory must not log raw counter values.
+            $factory->counterChecker = new ThrowExceptionIfInvalid();
+        }
+        $factory->setClientDataCollectorManager(new ClientDataCollectorManager([
+            $paymentCollector ?? new WebauthnAuthenticationCollector(),
+        ]));
+
+        if ($options instanceof PublicKeyCredentialRequestOptions) {
+            return $factory->requestCeremony();
+        }
+
+        return $factory->buildCreationCeremony(
+            $options->mediation !== PublicKeyCredentialCreationOptions::MEDIATION_CONDITIONAL,
+            null,
+            false,
+            $onClientDataBindingVerified,
+        );
+    }
+
+    /**
      * @param null|string[] $allowedOriginsOverride Per-call override of {@see self::setAllowedOrigins()}.
      *                                              Pass `null` to fall back to whatever was set on the factory.
      */
@@ -200,7 +254,7 @@ final class CeremonyStepManagerFactory implements CanDispatchEvents
             new CheckChallenge(),
             $this->buildOriginCheck($allowedOriginsOverride, $allowSubdomainsOverride),
             new CheckTopOrigin($this->topOriginValidator),
-            new CheckRelyingPartyIdIdHash(),
+            new CheckRelyingPartyIdIdHash(allowLegacyFacets: ! $this->strictSpc),
             new CheckUserWasPresent(),
             new CheckUserVerification(),
             new CheckBackupBitsAreConsistent(),
@@ -242,11 +296,13 @@ final class CeremonyStepManagerFactory implements CanDispatchEvents
 
     /**
      * @param null|string[] $allowedOriginsOverride
+     * @param (Closure(): void)|null $onClientDataBindingVerified
      */
     private function buildCreationCeremony(
         bool $requireUserPresence,
         ?array $allowedOriginsOverride,
         bool $allowSubdomainsOverride,
+        ?Closure $onClientDataBindingVerified = null,
     ): CeremonyStepManager {
         $metadataStatementChecker = new CheckMetadataStatement();
         $metadataStatementChecker->setEventDispatcher($this->eventDispatcher);
@@ -269,13 +325,16 @@ final class CeremonyStepManagerFactory implements CanDispatchEvents
             new CheckChallenge(),
             $this->buildOriginCheck($allowedOriginsOverride, $allowSubdomainsOverride),
             new CheckTopOrigin($this->topOriginValidator),
-            new CheckRelyingPartyIdIdHash(),
+            new CheckRelyingPartyIdIdHash(allowLegacyFacets: ! $this->strictSpc),
             new CheckUserWasPresent($requireUserPresence),
-            new CheckUserVerification($requireUserPresence),
+            new CheckUserVerification(
+                $requireUserPresence || $this->strictSpc,
+                verifyConditionalCreation: $this->strictSpc,
+            ),
             new CheckBackupBitsAreConsistent(),
             new CheckAlgorithm(),
             new CheckExtensions($this->extensionOutputCheckerHandler),
-            new CheckAttestationFormatIsKnownAndValid($this->attestationStatementSupportManager),
+            new CheckAttestationFormatIsKnownAndValid($this->attestationStatementSupportManager, $onClientDataBindingVerified),
             new CheckBrowserBoundSignature(new BrowserBoundSignatureVerifier($this->algorithmManager)),
             new CheckHasAttestedCredentialData(),
             $metadataStatementChecker,
@@ -290,6 +349,14 @@ final class CeremonyStepManagerFactory implements CanDispatchEvents
         ?array $allowedOriginsOverride,
         bool $allowSubdomainsOverride,
     ): CheckOrigin|CheckAllowedOrigins {
+        if ($this->strictSpc) {
+            // SPC supplies the effective origin policy on the per-call factory before building its ceremony.
+            return new CheckAllowedOrigins(
+                array_map(SpcInputValidation::allowedOrigin(...), $this->allowedOrigins ?? []),
+                $this->allowSubdomains,
+            );
+        }
+
         if ($allowedOriginsOverride !== null) {
             return new CheckAllowedOrigins(
                 $allowedOriginsOverride,

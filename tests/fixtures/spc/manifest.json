@@ -1,0 +1,47 @@
+{
+    "version": 1,
+    "cases": {
+        "registration-with-bbk": {
+            "file": "registration-with-bbk.json",
+            "ceremony": "registration",
+            "registrationPaymentPresent": true,
+            "registrationPaymentVerified": true
+        },
+        "packed-registration": {
+            "file": "packed-registration.json",
+            "ceremony": "registration",
+            "registrationPaymentPresent": true,
+            "registrationPaymentVerified": true
+        },
+        "payment-assertion": {
+            "file": "payment-assertion.json",
+            "ceremony": "payment",
+            "registrationPaymentPresent": null,
+            "registrationPaymentVerified": null
+        },
+        "chrome-top-level-registration": {
+            "file": "browser/chrome-top-level-registration.json",
+            "ceremony": "registration",
+            "registrationPaymentPresent": false,
+            "registrationPaymentVerified": false
+        },
+        "chrome-top-level-payment": {
+            "file": "browser/chrome-top-level-payment.json",
+            "ceremony": "payment",
+            "registrationPaymentPresent": null,
+            "registrationPaymentVerified": null
+        },
+        "chrome-iframe-registration": {
+            "file": "browser/chrome-iframe-registration.json",
+            "ceremony": "registration",
+            "registrationPaymentPresent": false,
+            "registrationPaymentVerified": false
+        },
+        "chrome-iframe-payment": {
+            "file": "browser/chrome-iframe-payment.json",
+            "ceremony": "payment",
+            "registrationPaymentPresent": null,
+            "registrationPaymentVerified": null
+        }
+    }
+}
