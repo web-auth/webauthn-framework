@@ -226,12 +226,6 @@ parameters:
 			path: ../src/symfony/src/Service/WebauthnCreationOptionsBuilder.php
 
 		-
-			rawMessage: 'Method Webauthn\Bundle\Service\WebauthnRequestOptionsBuilder::resolveAllowCredentials() should return list<Webauthn\PublicKeyCredentialDescriptor> but returns array<Webauthn\PublicKeyCredentialDescriptor>.'
-			identifier: return.type
-			count: 1
-			path: ../src/symfony/src/Service/WebauthnRequestOptionsBuilder.php
-
-		-
 			rawMessage: 'Parameter #1 $length of function random_bytes expects int<1, max>, int given.'
 			identifier: argument.type
 			count: 1

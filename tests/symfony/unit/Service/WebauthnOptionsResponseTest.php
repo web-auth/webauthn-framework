@@ -7,6 +7,7 @@ namespace Webauthn\Tests\Bundle\Unit\Service;
 use const JSON_THROW_ON_ERROR;
 use LogicException;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\DataProviderExternal;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
@@ -35,6 +36,8 @@ use Webauthn\PublicKeyCredentialUserEntity;
 use Webauthn\Tests\Bundle\Unit\Service\Fixture\FixedUserEntityGuesser;
 use Webauthn\Tests\Bundle\Unit\Service\Fixture\InMemoryCredentialRepository;
 use Webauthn\Tests\Bundle\Unit\Service\Fixture\InMemoryOptionsStorage;
+use Webauthn\Tests\Bundle\Unit\Service\Fixture\KeyPreservingCredentialRepository;
+use Webauthn\Tests\CredentialListFixture;
 use Webauthn\TrustPath\EmptyTrustPath;
 
 /**
@@ -75,6 +78,51 @@ final class WebauthnOptionsResponseTest extends TestCase
             ->build($this->jsonRequest());
 
         static::assertSame('user-handle', $storage->last()->getPublicKeyCredentialOptions()->user->id);
+    }
+
+    /**
+     * @param array<array-key, PublicKeyCredentialDescriptor> $credentials
+     */
+    #[Test]
+    #[DataProviderExternal(CredentialListFixture::class, 'lists')]
+    public function forCreationStoresAndSerializesAnOrderedExclusionList(array $credentials): void
+    {
+        $storage = new InMemoryOptionsStorage();
+        $user = PublicKeyCredentialUserEntity::create('alice', 'user-handle', 'Alice');
+        $repository = new KeyPreservingCredentialRepository($credentials, $user->id);
+        static::assertSame(array_keys($credentials), array_keys($repository->findAllForUserEntity($user)));
+
+        $response = $this->helper(storage: $storage, repository: $repository)
+            ->forCreation('example.com', $user)
+            ->build($this->jsonRequest());
+
+        $options = self::storedCreationOptions($storage);
+        static::assertTrue(array_is_list($options->excludeCredentials));
+        static::assertEquals(array_values($credentials), $options->excludeCredentials);
+        $payload = json_decode($response->getContent() ?: '', flags: JSON_THROW_ON_ERROR);
+        static::assertIsArray($payload->excludeCredentials);
+        static::assertSame(
+            CredentialListFixture::serializedDescriptors($credentials),
+            array_map(get_object_vars(...), $payload->excludeCredentials),
+        );
+    }
+
+    #[Test]
+    public function forCreationHidesExclusionsWithoutQueryingTheCredentialRepository(): void
+    {
+        $storage = new InMemoryOptionsStorage();
+        $user = PublicKeyCredentialUserEntity::create('alice', 'user-handle', 'Alice');
+        $repository = $this->createMock(CredentialRecordRepositoryInterface::class);
+        $repository->expects(static::never())->method('findAllForUserEntity');
+
+        $response = $this->helper(storage: $storage, repository: $repository)
+            ->forCreation('example.com', $user)
+            ->withHideExistingCredentials()
+            ->build($this->jsonRequest());
+
+        static::assertSame([], self::storedCreationOptions($storage)->excludeCredentials);
+        $payload = json_decode($response->getContent() ?: '', flags: JSON_THROW_ON_ERROR);
+        static::assertSame([], $payload->excludeCredentials);
     }
 
     #[Test]
@@ -340,6 +388,36 @@ final class WebauthnOptionsResponseTest extends TestCase
         static::assertSame('cred-A', $options->allowCredentials[0]->id);
     }
 
+    /**
+     * @param array<array-key, PublicKeyCredentialDescriptor> $credentials
+     */
+    #[Test]
+    #[DataProviderExternal(CredentialListFixture::class, 'lists')]
+    public function forRequestStoresAndSerializesAnOrderedAllowlist(array $credentials): void
+    {
+        $storage = new InMemoryOptionsStorage();
+        $user = PublicKeyCredentialUserEntity::create('alice', 'user-handle', 'Alice');
+        $repository = new KeyPreservingCredentialRepository($credentials, $user->id);
+        static::assertSame(array_keys($credentials), array_keys($repository->findAllForUserEntity($user)));
+
+        $response = $this->helper(storage: $storage, repository: $repository)
+            ->forRequest('example.com')
+            ->withUser($user)
+            ->withFakeCredentialGenerator(null)
+            ->build($this->jsonRequest());
+
+        $options = $storage->last()->getPublicKeyCredentialOptions();
+        static::assertInstanceOf(PublicKeyCredentialRequestOptions::class, $options);
+        static::assertTrue(array_is_list($options->allowCredentials));
+        static::assertEquals(array_values($credentials), $options->allowCredentials);
+        $payload = json_decode($response->getContent() ?: '', flags: JSON_THROW_ON_ERROR);
+        static::assertIsArray($payload->allowCredentials);
+        static::assertSame(
+            CredentialListFixture::serializedDescriptors($credentials),
+            array_map(get_object_vars(...), $payload->allowCredentials),
+        );
+    }
+
     #[Test]
     public function forRequestAcceptsAGuesserAndDerivesTheDescriptorListAtBuildTime(): void
     {
@@ -360,7 +438,8 @@ final class WebauthnOptionsResponseTest extends TestCase
     {
         $storage = new InMemoryOptionsStorage();
         $userEntity = PublicKeyCredentialUserEntity::create('alice', 'user-handle', 'Alice');
-        $repository = new InMemoryCredentialRepository([$this->record('repo-cred')]);
+        $repository = $this->createMock(CredentialRecordRepositoryInterface::class);
+        $repository->expects(static::never())->method('findAllForUserEntity');
 
         $this->helper(storage: $storage, repository: $repository)
             ->forRequest('example.com')
@@ -629,10 +708,23 @@ final class WebauthnOptionsResponseTest extends TestCase
         static::assertSame('cred-A', $options->allowCredentials[0]->id);
     }
 
-    #[Test]
-    public function forRequestProducesEmptyAllowCredentialsWhenDerivationIsDisabledEvenIfAFakerIsActive(): void
+    /**
+     * @return iterable<string, array{?PublicKeyCredentialUserEntity}>
+     */
+    public static function usersForDisabledCredentialDerivation(): iterable
     {
+        yield 'unknown username' => [null];
+        yield 'known user' => [PublicKeyCredentialUserEntity::create('alice', 'user-handle', 'Alice')];
+    }
+
+    #[Test]
+    #[DataProvider('usersForDisabledCredentialDerivation')]
+    public function forRequestProducesEmptyAllowCredentialsWhenDerivationIsDisabledEvenIfAFakerIsActive(
+        ?PublicKeyCredentialUserEntity $user
+    ): void {
         $storage = new InMemoryOptionsStorage();
+        $repository = $this->createMock(CredentialRecordRepositoryInterface::class);
+        $repository->expects(static::never())->method('findAllForUserEntity');
         $generator = new class() implements FakeCredentialGenerator {
             public function generate(Request $request, string $username): array
             {
@@ -640,12 +732,16 @@ final class WebauthnOptionsResponseTest extends TestCase
             }
         };
 
-        $this->helper($storage, new InMemoryCredentialRepository(), $generator)
+        $builder = $this->helper($storage, $repository, $generator)
             ->forRequest('example.com')
-            ->withDeriveAllowCredentialsFromUser(false)
-            ->build($this->jsonRequest(json_encode([
-                'username' => 'unknown-user',
-            ], JSON_THROW_ON_ERROR)));
+            ->withDeriveAllowCredentialsFromUser(false);
+        if ($user !== null) {
+            $builder = $builder->withUser($user);
+        }
+
+        $builder->build($this->jsonRequest(json_encode([
+            'username' => $user?->name ?? 'unknown-user',
+        ], JSON_THROW_ON_ERROR)));
 
         static::assertSame([], $storage->last()->getPublicKeyCredentialOptions()->allowCredentials);
     }
