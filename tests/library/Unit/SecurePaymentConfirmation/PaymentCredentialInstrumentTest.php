@@ -105,4 +105,11 @@ final class PaymentCredentialInstrumentTest extends TestCase
 
         new PaymentCredentialInstrument('Card', $icon);
     }
+
+    #[Test]
+    public function acceptsDataUrlsForImages(): void
+    {
+        $url = 'data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%2F%3E';
+        static::assertSame($url, PaymentCredentialInstrument::create('Example card', $url)->icon);
+    }
 }

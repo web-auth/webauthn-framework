@@ -99,6 +99,18 @@ final class CheckUserVerificationTest extends AbstractTestCase
         $this->expectNotToPerformAssertions();
     }
 
+    #[Test]
+    public function spcStepChecksUserVerificationDuringConditionalCreation(): void
+    {
+        $step = new CheckUserVerification(verifyConditionalCreation: true);
+        $options = $this->creationOptions(PublicKeyCredentialCreationOptions::MEDIATION_CONDITIONAL);
+
+        $step->process($this->credentialRecord(), $this->attestationResponseWithUvFlag(true), $options, null, 'example.com');
+        $this->expectException(AuthenticatorResponseVerificationException::class);
+        $this->expectExceptionMessage('User authentication required.');
+        $step->process($this->credentialRecord(), $this->attestationResponseWithUvFlag(false), $options, null, 'example.com');
+    }
+
     private function credentialRecord(): CredentialRecord
     {
         return CredentialRecord::create(

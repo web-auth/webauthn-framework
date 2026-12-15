@@ -1,4 +1,6 @@
 {
+    "generator": "tests/generate-spc-registration.php",
+    "version": 1,
     "options": {
         "default": {
             "challenge": "TJo5yRf4wiwUhEevCKNX9YZjHe6GwaIwSTtmoMth3aE",
