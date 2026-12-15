@@ -1,0 +1,97 @@
+{
+    "generator": "tests/generate-spc-registration.php",
+    "version": 1,
+    "options": {
+        "default": {
+            "challenge": "TJo5yRf4wiwUhEevCKNX9YZjHe6GwaIwSTtmoMth3aE",
+            "extensions": {
+                "payment": {
+                    "isPayment": true
+                }
+            },
+            "rp": {
+                "id": "localhost",
+                "name": "Test RP"
+            },
+            "user": {
+                "id": "rgj8FrHyTT7Ur35rFuQPM-RLpjFBMp1wjBRrqw1w2Bc",
+                "name": "example",
+                "displayName": "Example User"
+            },
+            "pubKeyCredParams": [
+                {
+                    "type": "public-key",
+                    "alg": -7
+                }
+            ],
+            "authenticatorSelection": {
+                "requireResidentKey": true,
+                "authenticatorAttachment": "platform",
+                "userVerification": "required",
+                "residentKey": "required"
+            },
+            "attestation": "none",
+            "excludeCredentials": []
+        },
+        "explicit": {
+            "challenge": "TJo5yRf4wiwUhEevCKNX9YZjHe6GwaIwSTtmoMth3aE",
+            "extensions": {
+                "payment": {
+                    "isPayment": true,
+                    "browserBoundPubKeyCredParams": [
+                        {
+                            "type": "public-key",
+                            "alg": -7
+                        }
+                    ]
+                }
+            },
+            "rp": {
+                "id": "localhost",
+                "name": "Test RP"
+            },
+            "user": {
+                "id": "rgj8FrHyTT7Ur35rFuQPM-RLpjFBMp1wjBRrqw1w2Bc",
+                "name": "example",
+                "displayName": "Example User"
+            },
+            "pubKeyCredParams": [
+                {
+                    "type": "public-key",
+                    "alg": -7
+                }
+            ],
+            "authenticatorSelection": {
+                "requireResidentKey": true,
+                "authenticatorAttachment": "platform",
+                "userVerification": "required",
+                "residentKey": "required"
+            },
+            "attestation": "none",
+            "excludeCredentials": []
+        }
+    },
+    "credential": {
+        "id": "llFfekMKgw32PUU0WIzcGw",
+        "rawId": "llFfekMKgw32PUU0WIzcGw",
+        "type": "public-key",
+        "authenticatorAttachment": "platform",
+        "response": {
+            "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uY3JlYXRlIiwiY2hhbGxlbmdlIjoiVEpvNXlSZjR3aXdVaEVldkNLTlg5WVpqSGU2R3dhSXdTVHRtb010aDNhRSIsIm9yaWdpbiI6Imh0dHBzOlwvXC9sb2NhbGhvc3QiLCJjcm9zc09yaWdpbiI6ZmFsc2UsInBheW1lbnQiOnsiYnJvd3NlckJvdW5kUHVibGljS2V5IjoicFFFQ0F5WWdBU0ZZSU1nNFlSR1dadC1BdVIwOFo1bktaMU9PVlR6MklKTnQxejZzNzlXczhCLUFJbGdnVS1kMFlacnJjb2tVSW83UDl6ZnJvYUhDa0hseU5jOWExdW8ybzROZFVZSSJ9fQ",
+            "attestationObject": "o2NmbXRkbm9uZWdhdHRTdG10oGhhdXRoRGF0YViUSZYN5YgOjGh0NBcPZHZgW4_krrmihjLHmVzzuoMdl2NFAAAAAAAAAAAAAAAAAAAAAAAAAAAAEJZRX3pDCoMN9j1FNFiM3BulAQIDJiABIVggOQKcCgFAAXcNpNScO3XqNosZC-e0SI8KHMdL103i18wiWCBmHdXPzA0A_alkiJM7K3rZ-JjMxn3eOaaQAMCU1IsrPA",
+            "authenticatorData": "SZYN5YgOjGh0NBcPZHZgW4_krrmihjLHmVzzuoMdl2NFAAAAAAAAAAAAAAAAAAAAAAAAAAAAEJZRX3pDCoMN9j1FNFiM3BulAQIDJiABIVggOQKcCgFAAXcNpNScO3XqNosZC-e0SI8KHMdL103i18wiWCBmHdXPzA0A_alkiJM7K3rZ-JjMxn3eOaaQAMCU1IsrPA",
+            "transports": [
+                "internal"
+            ],
+            "publicKeyAlgorithm": -7,
+            "publicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEOQKcCgFAAXcNpNScO3XqNosZC-e0SI8KHMdL103i18xmHdXPzA0A_alkiJM7K3rZ-JjMxn3eOaaQAMCU1IsrPA"
+        },
+        "clientExtensionResults": {
+            "payment": {
+                "browserBoundSignature": {
+                    "signature": "MEUCIFFf8cN_g8U1mkT_jyw8YCxW_B7mENhr_uiPl2O3iWnfAiEAzKfvZNrMFokfNfymBEkxqd5aBOsfwyff2EUtkTnd5m0"
+                }
+            }
+        }
+    }
+}
