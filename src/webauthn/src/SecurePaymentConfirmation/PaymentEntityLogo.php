@@ -20,7 +20,7 @@ class PaymentEntityLogo
         public readonly string $label,
     ) {
         $url !== '' || throw InvalidDataException::create($url, 'The url must not be empty.');
-        filter_var($url, FILTER_VALIDATE_URL) !== false || throw InvalidDataException::create(
+        (filter_var($url, FILTER_VALIDATE_URL) !== false || SpcInputValidation::isDataUrl($url)) || throw InvalidDataException::create(
             $url,
             'The url must be a valid URL.',
         );
