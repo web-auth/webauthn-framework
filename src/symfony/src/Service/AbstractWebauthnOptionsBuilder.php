@@ -7,6 +7,8 @@ namespace Webauthn\Bundle\Service;
 use function count;
 use function is_array;
 use LogicException;
+use Psr\Clock\ClockInterface;
+use Symfony\Component\Clock\NativeClock;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
@@ -21,8 +23,13 @@ use Webauthn\Bundle\Repository\CredentialRecordRepositoryInterface;
 use Webauthn\Bundle\Security\Guesser\UserEntityGuesser;
 use Webauthn\Bundle\Security\Storage\Item;
 use Webauthn\Bundle\Security\Storage\OptionsStorage;
+use Webauthn\Bundle\Security\Storage\SpcOptionsStorage;
+use Webauthn\PublicKeyCredentialCreationOptions;
 use Webauthn\PublicKeyCredentialOptions;
+use Webauthn\PublicKeyCredentialRequestOptions;
 use Webauthn\PublicKeyCredentialUserEntity;
+use Webauthn\SecurePaymentConfirmation\SpcContext;
+use Webauthn\SecurePaymentConfirmation\SpcOptionsValidator;
 
 /**
  * Common skeleton shared by {@see WebauthnCreationOptionsBuilder} and
@@ -66,12 +73,18 @@ abstract class AbstractWebauthnOptionsBuilder
 
     protected string $scope = self::DEFAULT_SCOPE;
 
+    protected ?SpcContext $spcContext = null;
+
+    private readonly ClockInterface $clock;
+
     public function __construct(
         protected OptionsStorage $storage,
         protected readonly SerializerInterface $serializer,
         protected readonly ValidatorInterface $validator,
         protected CredentialRecordRepositoryInterface $credentialRepository,
+        ?ClockInterface $clock = null,
     ) {
+        $this->clock = $clock ?? new NativeClock();
     }
 
     /**
@@ -182,22 +195,61 @@ abstract class AbstractWebauthnOptionsBuilder
         return $clone;
     }
 
+    /**
+     * Bind the options to an application-authorized SPC ceremony with a dedicated scope.
+     * The configured options store must implement {@see SpcOptionsStorage}.
+     * At an HTTP boundary, return a generic failure and keep exception details out of request logs.
+     */
+    public function withSpc(SpcContext $context): static
+    {
+        $clone = clone $this;
+        $clone->spcContext = $context;
+
+        return $clone;
+    }
+
     public function build(Request $request): JsonResponse
     {
+        $context = $this->spcContext;
+        if ($context !== null) {
+            $this->scope !== self::DEFAULT_SCOPE || throw new LogicException('SPC requires a dedicated options scope.');
+            $this->storage instanceof SpcOptionsStorage || throw new LogicException('SPC requires an SPC-compatible options store.');
+            $this->clientOverridePolicy === null || throw new LogicException('SPC options do not allow client overrides.');
+            SpcOptionsValidator::checkDeadline($context, $this->clock);
+        }
+
         $userEntity = $this->resolveUserEntity($request);
         $optionsRequest = $this->shouldParseClientRequest() ? $this->parseClientRequest($request) : null;
         $options = $this->assembleOptions($request, $userEntity, $optionsRequest);
+        $item = Item::create($options, $userEntity, $request->getSchemeAndHttpHost())->withScope($this->scope);
+        if ($context !== null) {
+            SpcOptionsValidator::checkCommonOptions($options);
+            if ($options instanceof PublicKeyCredentialCreationOptions) {
+                SpcOptionsValidator::checkRegistrationOptions($options, $request->getHost(), $context);
+            } elseif ($options instanceof PublicKeyCredentialRequestOptions) {
+                $payment = SpcOptionsValidator::paymentTerms($options, $context)->toExtension();
+                $options->extensions = clone $options->extensions;
+                $options->extensions['payment'] = $payment;
+            } else {
+                throw new LogicException('Unsupported SPC options.');
+            }
+            $item = $item->withSpc($context);
+        } else {
+            $this->storage->store($item);
+        }
 
-        $this->storage->store(
-            Item::create($options, $userEntity, $request->getSchemeAndHttpHost())->withScope($this->scope)
-        );
-
-        return new JsonResponse(
+        $response = new JsonResponse(
             $this->serializer->serialize($options, JsonEncoder::FORMAT, [
                 AbstractObjectNormalizer::SKIP_NULL_VALUES => true,
             ]),
             json: true,
         );
+        if ($context !== null) {
+            SpcOptionsValidator::checkDeadline($context, $this->clock);
+            $this->storage->store($item);
+        }
+
+        return $response;
     }
 
     /**

@@ -43,6 +43,32 @@ $payload = [
 ];
 if (! $registration) {
     $payload['record'] = json_decode($serializer->serialize($fixture->record(), 'json'), true, flags: \JSON_THROW_ON_ERROR);
+    // Keep the browser expectations independent of the options serializer.
+    $payload['expectedPaymentRequest'] = [
+        'methodData' => [[
+            'supportedMethods' => 'secure-payment-confirmation',
+            'data' => [
+                'rpId' => SpcCeremonyFixture::RP_ID,
+                'challenge' => bin2hex($fixture->challenge),
+                'credentialIds' => [bin2hex($fixture->credentialId)],
+                'payeeName' => 'Example Café',
+                'instrument' => [
+                    'displayName' => 'Example card',
+                    'icon' => SpcCeremonyFixture::ICON,
+                    'iconMustBeShown' => true,
+                ],
+            ],
+        ]],
+        'details' => [
+            'total' => [
+                'label' => 'Total',
+                'amount' => [
+                    'currency' => 'USD',
+                    'value' => '12.30',
+                ],
+            ],
+        ],
+    ];
 }
 
 echo json_encode($payload, \JSON_THROW_ON_ERROR | \JSON_PRETTY_PRINT | \JSON_UNESCAPED_SLASHES) . "\n";

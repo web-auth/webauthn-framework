@@ -5,10 +5,11 @@ declare(strict_types=1);
 namespace Webauthn\Bundle\Security\Storage;
 
 use Psr\Cache\CacheItemPoolInterface;
+use RuntimeException;
 use function sprintf;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 
-final readonly class CacheStorage implements OptionsStorage
+final readonly class CacheStorage implements SpcOptionsStorage
 {
     private const CACHE_PARAMETER = 'WEBAUTHN_PUBLIC_KEY_OPTIONS';
 
@@ -27,7 +28,8 @@ final readonly class CacheStorage implements OptionsStorage
 
         $cacheItem = $this->cache->getItem($key);
         $cacheItem->set($item);
-        $this->cache->save($cacheItem);
+        $saved = $this->cache->save($cacheItem);
+        ($saved || $item->getSpcContext() === null) || throw new RuntimeException('Unable to store SPC options.');
     }
 
     public function get(string $challenge): Item
@@ -38,10 +40,11 @@ final readonly class CacheStorage implements OptionsStorage
             throw new BadRequestHttpException('No public key credential options available.');
         }
         $item = $cacheItem->get();
-        $this->cache->deleteItem($key);
+        $deleted = $this->cache->deleteItem($key);
         if (! $item instanceof Item) {
             throw new BadRequestHttpException('No public key credential options available.');
         }
+        ($deleted || $item->getSpcContext() === null) || throw new BadRequestHttpException('Unable to consume SPC options.');
 
         return $item;
     }

@@ -1,3 +1,4 @@
+import { Buffer } from 'node:buffer';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -19,6 +20,29 @@ describe('shared SPC fixtures', () => {
     it.each(['packed-registration', 'payment-assertion'])('preserves the original signed bytes for %s', (name) => {
         const { payload } = loadSpcFixture(name);
         expect(payload.credential.response.clientDataJSON).toBe(payload.expectedClientDataJSON);
+    });
+
+    it('records browser method data and payment details independently of the server options', () => {
+        const { payload } = loadSpcFixture('payment-assertion');
+        const { options, expectedPaymentRequest } = payload;
+        const { instrument, payeeName, total } = options.extensions.payment;
+        const asHex = (value) => Buffer.from(value, 'base64url').toString('hex');
+
+        expect(expectedPaymentRequest).toStrictEqual({
+            methodData: [
+                {
+                    supportedMethods: 'secure-payment-confirmation',
+                    data: {
+                        rpId: options.rpId,
+                        challenge: asHex(options.challenge),
+                        credentialIds: options.allowCredentials.map(({ id }) => asHex(id)),
+                        payeeName,
+                        instrument,
+                    },
+                },
+            ],
+            details: { total: { label: 'Total', amount: total } },
+        });
     });
 
     it.each([

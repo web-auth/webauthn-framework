@@ -40,9 +40,8 @@ $builder->withPaths(
         __DIR__ . '/rector.php',
     ]
 );
-// `Item::$ceremonyOrigin` must stay a plain property with a default so that
-// ceremonies serialized before the property existed still unserialize into a
-// usable object. See the class docblock.
+// Item's origin, scope and SPC context need declared defaults so that
+// ceremonies serialized before those properties existed still load.
 $itemStorage = [__DIR__ . '/../src/symfony/src/Security/Storage/Item.php'];
 // The Symfony sets follow the installed version, but Symfony 6.4 is still supported: its
 // RequestStack has no constructor and silently drops the requests the rule moves into it.

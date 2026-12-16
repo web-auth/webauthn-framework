@@ -6,6 +6,7 @@ namespace Webauthn\Bundle\Security\Storage;
 
 use Webauthn\PublicKeyCredentialOptions;
 use Webauthn\PublicKeyCredentialUserEntity;
+use Webauthn\SecurePaymentConfirmation\SpcContext;
 
 /**
  * Ceremony state kept by the Relying Party between the options request and the authenticator response.
@@ -19,7 +20,7 @@ use Webauthn\PublicKeyCredentialUserEntity;
  * of another (user verification, attestation conveyance, allowed credentials). An item stored without scope, for
  * instance by application code, is accepted as before.
  *
- * Both are plain properties carrying a default rather than promoted readonly ones, and the class is not `readonly` for
+ * The optional origin, scope and SPC context are plain properties with defaults, and the class is not `readonly` for
  * that reason alone: items live in the cache for the duration of a ceremony, so a deployment hands this class payloads
  * serialized before the properties existed. `unserialize()` restores the declared default for a missing plain
  * property, where a promoted one would stay uninitialized and make every read raise an `Error`. The matching Rector
@@ -32,6 +33,8 @@ final class Item
     private ?string $ceremonyOrigin = null;
 
     private ?string $scope = null;
+
+    private ?SpcContext $spcContext = null;
 
     public function __construct(
         private readonly PublicKeyCredentialOptions $publicKeyCredentialOptions,
@@ -88,12 +91,26 @@ final class Item
         return $this->scope;
     }
 
+    public function withSpc(SpcContext $context): self
+    {
+        $item = clone $this;
+        $item->spcContext = $context;
+
+        return $item;
+    }
+
+    public function getSpcContext(): ?SpcContext
+    {
+        return $this->spcContext;
+    }
+
     /**
      * Whether a result endpoint bound to `$scope` may verify a response against these options. An endpoint without
-     * scope, and an item without scope, keep the behavior of earlier versions.
+     * scope, and an item without scope, keep the behavior of earlier versions. An SPC item requires the dedicated
+     * SPC verifier, which checks its exact scope separately.
      */
     public function isRedeemableBy(?string $scope): bool
     {
-        return $scope === null || $this->scope === null || $this->scope === $scope;
+        return $this->spcContext === null && ($scope === null || $this->scope === null || $this->scope === $scope);
     }
 }

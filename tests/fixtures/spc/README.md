@@ -12,6 +12,8 @@ php tests/generate-spc-replay.php payment-assertion > /tmp/payment-assertion.jso
 
 The registration generator replaces its checked-in file only after validation. The replay generator writes candidates to standard output. Normal test runs read the fixtures without regenerating them.
 
+The synthetic payment assertion records the expected `PaymentRequest` method data and details separately from the server options. In this expectation, `data.challenge` and each `data.credentialIds` entry use hexadecimal to represent the bytes that the browser receives as buffers. The Symfony test checks the fresh challenge against storage before using the recorded challenge in a comparison copy.
+
 ## Chrome replays
 
 The four files in `browser/` were captured on 16 December 2026 using Google Chrome 159.0.8154.58 in headless mode on Linux 7.0.0-48-generic x86_64. The browser, with a disposable profile, served a synthetic RP on `payment.localhost` and an embedding page on `merchant.localhost` over loopback HTTPS. The iframe delegated `payment` and `publickey-credentials-create`.
