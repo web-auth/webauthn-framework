@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace Webauthn\Tests\Bundle\Unit\Service;
 
+use const JSON_THROW_ON_ERROR;
 use LogicException;
 use ParagonIE\ConstantTime\Base64UrlSafe;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use Psr\Clock\ClockInterface;
+use Psr\EventDispatcher\EventDispatcherInterface;
 use Symfony\Component\Clock\MockClock;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpFoundation\Request;
@@ -25,20 +28,24 @@ use Webauthn\AuthenticatorAssertionResponseValidator;
 use Webauthn\AuthenticatorAttestationResponse;
 use Webauthn\AuthenticatorAttestationResponseValidator;
 use Webauthn\AuthenticatorData;
+use Webauthn\Bundle\Repository\CanSaveCredentialRecord;
 use Webauthn\Bundle\Repository\CredentialRecordRepositoryInterface;
 use Webauthn\Bundle\Security\Authentication\Exception\WebauthnAuthenticationFailureException;
 use Webauthn\Bundle\Security\Storage\Item;
 use Webauthn\Bundle\Security\Storage\OptionsStorage;
+use Webauthn\Bundle\Security\Storage\SpcOptionsStorage;
 use Webauthn\Bundle\Service\AbstractWebauthnOptionsBuilder;
 use Webauthn\Bundle\Service\WebauthnAssertionVerifier;
 use Webauthn\Bundle\Service\WebauthnAttestationVerifier;
 use Webauthn\Bundle\Service\WebauthnResponseVerifier;
 use Webauthn\CeremonyStep\CeremonyStepManagerFactory;
+use Webauthn\CeremonyStep\HostTopOriginValidator;
 use Webauthn\CeremonyStep\TopOriginValidator;
 use Webauthn\CollectedClientData;
 use Webauthn\Counter\CounterChecker;
 use Webauthn\CredentialRecord;
 use Webauthn\Denormalizer\WebauthnSerializerFactory;
+use Webauthn\Event\AuthenticatorAssertionResponseValidationSucceededEvent;
 use Webauthn\Exception\AuthenticatorResponseVerificationException;
 use Webauthn\MetadataService\CertificateChain\CertificateChainValidator;
 use Webauthn\MetadataService\CertificateChain\PhpCertificateChainValidator;
@@ -55,6 +62,7 @@ use Webauthn\Tests\Bundle\Unit\Service\Fixture\InMemoryCredentialRepository;
 use Webauthn\Tests\Bundle\Unit\Service\Fixture\InMemoryOptionsStorage;
 use Webauthn\Tests\Bundle\Unit\Service\Fixture\SaveableInMemoryCredentialRepository;
 use Webauthn\Tests\PackedAttestationFixture;
+use Webauthn\Tests\SpcCeremonyFixture as SpcFixture;
 use Webauthn\TrustPath\EmptyTrustPath;
 
 /**
@@ -93,6 +101,7 @@ final class WebauthnResponseVerifierTest extends TestCase
             ->verify($this->jsonRequest());
 
         static::assertSame($publicKeyCredential, $result->publicKeyCredential);
+        static::assertNull($result->spc);
         static::assertTrue($repository->has($rawId), 'Credential should be persisted by default.');
     }
 
@@ -859,6 +868,241 @@ final class WebauthnResponseVerifierTest extends TestCase
             ->withScope('');
     }
 
+    #[Test]
+    #[DataProvider('wrongSpcScopes')]
+    public function spcVerificationRequiresBothAMarkerAndMatchingScope(bool $marked, ?string $scope): void
+    {
+        $fixture = new SpcFixture();
+        $context = SpcFixture::context();
+        $item = Item::create($fixture->paymentOptions($context), null)->withScope($scope);
+        $storage = $this->createMock(SpcOptionsStorage::class);
+        $storage->expects(static::once())->method('get')->with($fixture->challenge)->willReturn($marked ? $item->withSpc($context) : $item);
+        $repository = $this->createMock(CredentialRecordRepositoryInterface::class);
+        $repository->expects(static::never())->method('findOneByCredentialId');
+
+        $this->expectException(BadRequestHttpException::class);
+        $this->expectExceptionMessage('The options were not issued by this endpoint.');
+        $this->verifier(serializer: SpcFixture::serializer(), storage: $storage, repository: $repository, clock: new MockClock(SpcFixture::CLOCK))
+            ->forAssertion(SpcFixture::RP_ID)->withSpc()->withScope('spc-payment')
+            ->verify($this->jsonRequest(json_encode($fixture->payment($context), JSON_THROW_ON_ERROR)));
+    }
+
+    public static function wrongSpcScopes(): iterable
+    {
+        yield 'legacy options under the right scope' => [false, 'spc-payment'];
+        yield 'marked options without scope' => [true, null];
+        yield 'marked options with an empty scope' => [true, ''];
+        yield 'marked options in the default scope' => [true, AbstractWebauthnOptionsBuilder::DEFAULT_SCOPE];
+        yield 'marked payment options with an enrollment scope' => [true, 'spc-enrollment'];
+        yield 'marked continuation used for a normal payment' => [true, 'spc-payment-continuation'];
+    }
+
+    #[Test]
+    #[DataProvider('wrongSpcOptionTypes')]
+    public function spcVerificationRejectsTheWrongStoredOptionsTypeEvenUnderTheRightScope(
+        bool $registration,
+        string $scope,
+        string $message,
+    ): void {
+        $fixture = new SpcFixture();
+        $context = SpcFixture::context();
+        $options = $registration ? $fixture->paymentOptions($context) : $fixture->registrationOptions();
+        $credential = $registration ? $fixture->registration($context) : $fixture->payment($context);
+        $item = Item::create($options, $registration ? $fixture->registrationOptions()->user : null)
+            ->withScope($scope)->withSpc($context);
+        $storage = $this->createMock(SpcOptionsStorage::class);
+        $storage->expects(static::once())->method('get')->with($fixture->challenge)->willReturn($item);
+        $repository = $this->createMockForIntersectionOfInterfaces([CredentialRecordRepositoryInterface::class, CanSaveCredentialRecord::class]);
+        $repository->expects(static::never())->method('findOneByCredentialId');
+        $repository->expects(static::never())->method('findAllForUserEntity');
+        $repository->expects(static::never())->method('saveCredentialRecord');
+        $helper = $this->verifier(serializer: SpcFixture::serializer(), storage: $storage, repository: $repository, clock: new MockClock(SpcFixture::CLOCK));
+        $verifier = $registration ? $helper->forAttestation(SpcFixture::RP_ID) : $helper->forAssertion(SpcFixture::RP_ID);
+
+        $this->expectException(BadRequestHttpException::class);
+        $this->expectExceptionMessage($message);
+        $verifier->withSpc()->withScope($scope)->verify($this->jsonRequest(json_encode($credential, JSON_THROW_ON_ERROR)));
+    }
+
+    public static function wrongSpcOptionTypes(): iterable
+    {
+        yield 'payment options at enrollment' => [true, 'spc-enrollment', 'The stored options are not creation options.'];
+        yield 'creation options at payment' => [false, 'spc-payment', 'The stored options are not request options.'];
+    }
+
+    #[Test]
+    public function spcWithTheDefaultScopeFailsBeforeReadingTheRequestOrStorage(): void
+    {
+        $serializer = $this->createMock(SerializerInterface::class);
+        $serializer->expects(static::never())->method('deserialize');
+        $storage = $this->createMock(OptionsStorage::class);
+        $storage->expects(static::never())->method('get');
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('SPC requires a dedicated options scope.');
+        $this->verifier(serializer: $serializer, storage: $storage)->forAssertion(SpcFixture::RP_ID)->withSpc()->verify($this->jsonRequest());
+    }
+
+    #[Test]
+    #[DataProvider('spcVerificationCeremonies')]
+    public function spcVerificationRequiresACompatibleStoreBeforeReadingTheRequest(bool $registration): void
+    {
+        $serializer = $this->createMock(SerializerInterface::class);
+        $serializer->expects(static::never())->method('deserialize');
+        $storage = $this->createMock(OptionsStorage::class);
+        $storage->expects(static::never())->method('get');
+        $helper = $this->verifier(serializer: $serializer, storage: $storage);
+        $verifier = $registration ? $helper->forAttestation(SpcFixture::RP_ID) : $helper->forAssertion(SpcFixture::RP_ID);
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('SPC requires an SPC-compatible options store.');
+        $verifier->withSpc()->withScope('spc')->verify($this->jsonRequest());
+    }
+
+    public static function spcVerificationCeremonies(): iterable
+    {
+        yield 'registration' => [true];
+        yield 'payment' => [false];
+    }
+
+    #[Test]
+    #[DataProvider('directSpcVerifiers')]
+    public function spcInheritsTheFactoryDispatcherWhenDirectlyConstructed(bool $useWrapper): void
+    {
+        $fixture = new SpcFixture();
+        $context = SpcFixture::context();
+        $storage = new InMemoryOptionsStorage();
+        $storage->store(Item::create($fixture->paymentOptions($context), null)->withScope('spc-payment')->withSpc($context));
+        $repository = new InMemoryCredentialRepository([$fixture->record()]);
+        $clock = new MockClock(SpcFixture::CLOCK);
+        $serializer = SpcFixture::serializer();
+        $factory = new CeremonyStepManagerFactory();
+        $events = [];
+        $dispatcher = static::createStub(EventDispatcherInterface::class);
+        $dispatcher->method('dispatch')->willReturnCallback(static function (object $event) use (&$events): object {
+            if ($event instanceof AuthenticatorAssertionResponseValidationSucceededEvent) {
+                $events[] = $event;
+            }
+
+            return $event;
+        });
+        $factory->setEventDispatcher($dispatcher);
+        $helper = $useWrapper
+            ? $this->verifier(serializer: $serializer, storage: $storage, repository: $repository, factory: $factory, clock: $clock)->forAssertion(SpcFixture::RP_ID)
+            : new WebauthnAssertionVerifier($serializer, $storage, static::createStub(AuthenticatorAssertionResponseValidator::class), $repository, $factory, SpcFixture::RP_ID, $clock);
+
+        $outcome = $helper->withSpc()->withScope('spc-payment')
+            ->verify($this->jsonRequest(json_encode($fixture->payment($context), JSON_THROW_ON_ERROR)));
+        static::assertNotNull($outcome->spc);
+        static::assertCount(1, $events);
+    }
+
+    public static function directSpcVerifiers(): iterable
+    {
+        yield 'response helper factory' => [true];
+        yield 'concrete verifier' => [false];
+    }
+
+    #[Test]
+    #[DataProvider('spcSubdomainPolicies')]
+    public function spcSubdomainOverridesApplyWithoutReplacingTheInheritedOrigins(bool $allowedGlobally): void
+    {
+        $fixture = new SpcFixture();
+        $context = SpcFixture::context('https://checkout.' . SpcFixture::RP_ID);
+        $storage = new InMemoryOptionsStorage();
+        $storage->store(Item::create($fixture->paymentOptions($context), null)->withSpc($context)->withScope('spc-payment'));
+        $factory = new CeremonyStepManagerFactory();
+        $factory->setAllowedOrigins([SpcFixture::ORIGIN], $allowedGlobally);
+        $helper = $this->verifier(serializer: SpcFixture::serializer(), storage: $storage, repository: new InMemoryCredentialRepository([$fixture->record()]), factory: $factory, clock: new MockClock(SpcFixture::CLOCK))
+            ->forAssertion(SpcFixture::RP_ID)->withSpc()->withScope('spc-payment');
+        $request = $this->jsonRequest(json_encode($fixture->payment($context), JSON_THROW_ON_ERROR));
+        $denied = $allowedGlobally ? $helper->withAllowSubdomains(false) : $helper;
+        $allowed = $allowedGlobally ? $helper : $helper->withAllowSubdomains();
+
+        try {
+            $denied->verify($request);
+            static::fail('Subdomain was accepted by the restrictive endpoint.');
+        } catch (WebauthnAuthenticationFailureException $exception) {
+            static::assertStringContainsString('Subdomains are not allowed', $exception->getPrevious()?->getPrevious()?->getMessage() ?? '');
+        }
+        static::assertNotNull($allowed->verify($request)->spc);
+    }
+
+    public static function spcSubdomainPolicies(): iterable
+    {
+        yield 'narrow a permissive inherited policy' => [true];
+        yield 'allow subdomains independently of the global policy' => [false];
+    }
+
+    #[Test]
+    public function spcCanDisableTheInheritedTopOriginValidatorOnOneVerifier(): void
+    {
+        $fixture = new SpcFixture();
+        $context = SpcFixture::context(top: SpcFixture::MERCHANT, cross: true);
+        $storage = new InMemoryOptionsStorage();
+        $storage->store(Item::create($fixture->paymentOptions($context), null)->withSpc($context)->withScope('spc-payment'));
+        $factory = new CeremonyStepManagerFactory();
+        $factory->enableTopOriginValidator(new HostTopOriginValidator($context->topOrigin));
+        $verifier = $this->verifier(serializer: SpcFixture::serializer(), storage: $storage, repository: new InMemoryCredentialRepository([$fixture->record()]), factory: $factory, clock: new MockClock(SpcFixture::CLOCK))
+            ->forAssertion(SpcFixture::RP_ID)->withSpc()->withScope('spc-payment');
+        $request = $this->jsonRequest(json_encode($fixture->payment($context), JSON_THROW_ON_ERROR));
+
+        try {
+            $verifier->withTopOriginValidator(null)->verify($request);
+            static::fail('The cross-origin call had no configured top-origin validator.');
+        } catch (WebauthnAuthenticationFailureException $exception) {
+            static::assertStringContainsString('no TopOriginValidator', $exception->getPrevious()?->getPrevious()?->getMessage() ?? '');
+        }
+        static::assertNotNull($verifier->verify($request)->spc);
+    }
+
+    #[Test]
+    #[DataProvider('spcRegistrationAccounts')]
+    public function spcEnrollmentRequiresTheTrustedAccountToMatchStoredOptions(?string $handle): void
+    {
+        $fixture = new SpcFixture();
+        $context = SpcFixture::context();
+        $options = $fixture->registrationOptions();
+        $user = $handle === null ? null : PublicKeyCredentialUserEntity::create('other', $handle, 'Other');
+        $storage = new InMemoryOptionsStorage();
+        $storage->store(Item::create($options, $user)->withSpc($context)->withScope('spc-enrollment'));
+        $repository = $this->createMock(CredentialRecordRepositoryInterface::class);
+        $repository->expects(static::never())->method('findOneByCredentialId');
+        $verifier = $this->verifier(serializer: SpcFixture::serializer(), storage: $storage, repository: $repository, clock: new MockClock(SpcFixture::CLOCK))
+            ->forAttestation(SpcFixture::RP_ID)->withSpc()->withScope('spc-enrollment')->withSaveCredential(false);
+
+        try {
+            $verifier->verify($this->jsonRequest(json_encode($fixture->registration($context), JSON_THROW_ON_ERROR)));
+            static::fail('Registration returned a credential without the stored account.');
+        } catch (WebauthnAuthenticationFailureException $exception) {
+            static::assertSame('The stored SPC account does not match.', $exception->getPrevious()?->getMessage());
+        }
+    }
+
+    public static function spcRegistrationAccounts(): iterable
+    {
+        yield 'no stored user' => [null];
+        yield 'other stored user' => ["other\0\xff"];
+    }
+
+    #[Test]
+    public function ordinaryConditionalRegistrationStillUsesTheConfiguredOriginOverride(): void
+    {
+        $fixture = new SpcFixture();
+        $context = SpcFixture::context();
+        $options = $fixture->registrationOptions('conditional');
+        $serializer = SpcFixture::serializer();
+        $factory = new CeremonyStepManagerFactory();
+        $factory->setAttestationStatementSupportManager(SpcFixture::attestationSupport());
+        $factory->setAllowedOrigins([SpcFixture::MERCHANT]);
+        $verifier = $this->verifier(serializer: $serializer, storage: $this->storageWith($options, $options->user), factory: $factory)
+            ->forAttestation(SpcFixture::RP_ID)->withAllowedOrigins([SpcFixture::ORIGIN])->withSaveCredential(false);
+
+        $result = $verifier->verify($this->jsonRequest(json_encode($fixture->registration($context, null, flags: 0), JSON_THROW_ON_ERROR)));
+        static::assertNull($result->spc);
+        static::assertSame($fixture->credentialId, $result->credentialRecord->publicKeyCredentialId);
+    }
+
     private function verifier(
         ?SerializerInterface $serializer = null,
         ?OptionsStorage $storage = null,
@@ -868,6 +1112,7 @@ final class WebauthnResponseVerifierTest extends TestCase
         ?AuthenticatorAssertionResponseValidator $assertionValidator = null,
         ?CeremonyStepManagerFactory $factory = null,
         bool $ceremonyOriginPinning = false,
+        ?ClockInterface $clock = null,
     ): WebauthnResponseVerifier {
         return new WebauthnResponseVerifier(
             $serializer ?? $this->realSerializer(),
@@ -878,6 +1123,7 @@ final class WebauthnResponseVerifierTest extends TestCase
             $assertionValidator ?? static::createStub(AuthenticatorAssertionResponseValidator::class),
             $factory ?? new CeremonyStepManagerFactory(),
             $ceremonyOriginPinning,
+            $clock,
         );
     }
 

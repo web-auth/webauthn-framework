@@ -7,6 +7,7 @@ namespace Webauthn\Bundle\Service;
 use Webauthn\CredentialRecord;
 use Webauthn\PublicKeyCredential;
 use Webauthn\PublicKeyCredentialUserEntity;
+use Webauthn\SecurePaymentConfirmation\SpcResult;
 
 /**
  * Outcome of a successful verification produced by
@@ -24,6 +25,7 @@ final readonly class WebauthnVerificationResult
         public CredentialRecord $credentialRecord,
         public PublicKeyCredential $publicKeyCredential,
         public ?PublicKeyCredentialUserEntity $userEntity = null,
+        public ?SpcResult $spc = null,
     ) {
     }
 }

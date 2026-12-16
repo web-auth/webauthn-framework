@@ -21,11 +21,11 @@ final class AttestationDirectAppKernel extends AppKernel
 
     public function getCacheDir(): string
     {
-        return sys_get_temp_dir() . '/webauthn-attestation-direct/cache';
+        return $this->checkoutTemporaryDirectory('attestation-direct') . '/cache/' . $this->getEnvironment();
     }
 
     public function getLogDir(): string
     {
-        return sys_get_temp_dir() . '/webauthn-attestation-direct/logs';
+        return $this->checkoutTemporaryDirectory('attestation-direct') . '/logs';
     }
 }

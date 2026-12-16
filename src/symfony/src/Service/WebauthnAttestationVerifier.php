@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Webauthn\Bundle\Service;
 
 use function assert;
+use Psr\Clock\ClockInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Component\Serializer\SerializerInterface;
@@ -17,6 +18,7 @@ use Webauthn\Bundle\Repository\CredentialRecordRepositoryInterface;
 use Webauthn\Bundle\Security\Storage\OptionsStorage;
 use Webauthn\CeremonyStep\CeremonyStepManagerFactory;
 use Webauthn\CredentialRecord;
+use Webauthn\Exception\AuthenticatorResponseVerificationException;
 use Webauthn\MetadataService\CertificateChain\CertificateChainValidator;
 use Webauthn\MetadataService\MetadataStatementRepository;
 use Webauthn\MetadataService\StatusReportRepository;
@@ -37,7 +39,7 @@ use Webauthn\PublicKeyCredentialUserEntity;
  *
  * If the stored creation options carry the W3C `mediation: conditional` flag,
  * the verifier automatically uses the conditional creation ceremony manager
- * (which relaxes the User Verification check, per the spec).
+ * (which relaxes the User Presence check and preserves the SPC user verification requirement).
  *
  * Per-verifier overrides supported through fluent setters (build a fresh
  * {@see CeremonyStepManager} on top of a clone of the autowired factory, so the
@@ -77,8 +79,9 @@ final class WebauthnAttestationVerifier extends AbstractWebauthnVerifier
         private CredentialRecordRepositoryInterface $repository,
         private readonly CeremonyStepManagerFactory $ceremonyStepManagerFactory,
         private readonly string $rpId,
+        ?ClockInterface $clock = null,
     ) {
-        parent::__construct($serializer, $storage);
+        parent::__construct($serializer, $storage, $clock);
     }
 
     public function withSaveCredential(bool $save = true): static
@@ -193,10 +196,33 @@ final class WebauthnAttestationVerifier extends AbstractWebauthnVerifier
         assert($response instanceof AuthenticatorAttestationResponse);
         assert($options instanceof PublicKeyCredentialCreationOptions);
 
-        $isConditional = $options->mediation === PublicKeyCredentialCreationOptions::MEDIATION_CONDITIONAL;
-        $validator = $this->resolveValidator($isConditional);
+        if ($this->spcCredential !== null) {
+            $context = $this->spcContext ?? throw AuthenticatorResponseVerificationException::create('Missing SPC context.');
+            ($userEntity !== null && hash_equals($options->user->id, $userEntity->id))
+                || throw AuthenticatorResponseVerificationException::create('The stored SPC account does not match.');
+            $spc = $this->resolveSpcVerifier($this->configuredFactory())->register(
+                $this->spcCredential,
+                $options,
+                $request->getHost(),
+                $context,
+            );
+            $confirmed = $spc->registrationPaymentVerified
+                ?? throw AuthenticatorResponseVerificationException::create('Missing SPC registration outcome.');
 
-        $credentialRecord = $validator->check($response, $options, $request->getHost());
+            if ($this->saveCredential) {
+                if ($confirmed) {
+                    $this->persist($spc->credentialRecord);
+                } else {
+                    $this->assertCredentialIsNew($spc->credentialRecord);
+                }
+            }
+            $this->spcResult = $spc;
+
+            return $spc->credentialRecord;
+        }
+
+        $isConditional = $options->mediation === PublicKeyCredentialCreationOptions::MEDIATION_CONDITIONAL;
+        $credentialRecord = $this->resolveValidator($isConditional)->check($response, $options, $request->getHost());
 
         if ($this->saveCredential) {
             $this->persist($credentialRecord);
@@ -211,6 +237,20 @@ final class WebauthnAttestationVerifier extends AbstractWebauthnVerifier
             return $isConditional ? $this->conditionalValidator : $this->validator;
         }
 
+        $factory = $this->configuredFactory();
+        $csm = $isConditional
+            ? $factory->conditionalCreateCeremony($this->allowedOriginsOverride, $this->allowSubdomainsOverride)
+            : $factory->creationCeremony($this->allowedOriginsOverride, $this->allowSubdomainsOverride);
+
+        $scoped = new AuthenticatorAttestationResponseValidator($csm);
+        $scoped->setLogger($this->logger);
+        $scoped->setEventDispatcher($this->eventDispatcher);
+
+        return $scoped;
+    }
+
+    private function configuredFactory(): CeremonyStepManagerFactory
+    {
         $factory = clone $this->ceremonyStepManagerFactory;
         if ($this->metadataDisabled) {
             $factory->disableMetadataStatementSupport();
@@ -228,21 +268,9 @@ final class WebauthnAttestationVerifier extends AbstractWebauthnVerifier
         if ($this->enterpriseAttestationTrustAnchors !== null) {
             $factory->setEnterpriseAttestationTrustAnchors($this->enterpriseAttestationTrustAnchors);
         }
-        if ($this->topOriginValidatorIsOverridden) {
-            $this->topOriginValidatorOverride === null
-                ? $factory->disableTopOriginValidator()
-                : $factory->enableTopOriginValidator($this->topOriginValidatorOverride);
-        }
+        $this->applyTopOriginOverride($factory);
 
-        $csm = $isConditional
-            ? $factory->conditionalCreateCeremony($this->allowedOriginsOverride, $this->allowSubdomainsOverride)
-            : $factory->creationCeremony($this->allowedOriginsOverride, $this->allowSubdomainsOverride);
-
-        $scoped = new AuthenticatorAttestationResponseValidator($csm);
-        $scoped->setLogger($this->logger);
-        $scoped->setEventDispatcher($this->eventDispatcher);
-
-        return $scoped;
+        return $factory;
     }
 
     private function hasOverrides(): bool
@@ -256,14 +284,19 @@ final class WebauthnAttestationVerifier extends AbstractWebauthnVerifier
 
     private function persist(CredentialRecord $credentialRecord): void
     {
-        $this->repository instanceof CanSaveCredentialRecord || throw MissingFeatureException::create(
+        $repository = $this->repository;
+        $repository instanceof CanSaveCredentialRecord || throw MissingFeatureException::create(
             'Unable to save the credential record.'
         );
 
+        $this->assertCredentialIsNew($credentialRecord);
+        $repository->saveCredentialRecord($credentialRecord);
+    }
+
+    private function assertCredentialIsNew(CredentialRecord $credentialRecord): void
+    {
         if ($this->repository->findOneByCredentialId($credentialRecord->publicKeyCredentialId) !== null) {
             throw new BadRequestHttpException('The credential already exists.');
         }
-
-        $this->repository->saveCredentialRecord($credentialRecord);
     }
 }

@@ -175,6 +175,7 @@ final readonly class SpcCeremonyFixture
         bool $bom = false,
         bool $withAttestation = true,
         ?array $compoundStatements = null,
+        string $aaguid = '00000000-0000-0000-0000-000000000000',
     ): array {
         $fields = $this->clientData($context, 'webauthn.create');
         if ($withPayment !== null) {
@@ -182,7 +183,7 @@ final readonly class SpcCeremonyFixture
         }
         [$clientData, $extensions] = $this->encodeClientData(array_replace($fields, $clientChanges), $withProof, $bom);
         $authData = $this->authenticatorData($rpId, $flags | AuthenticatorData::FLAG_AT, 0)
-            . Uuid::fromString('00000000-0000-0000-0000-000000000000')->toBinary()
+            . Uuid::fromString($aaguid)->toBinary()
             . pack('n', strlen($this->credentialId))
             . $this->credentialId
             . SpcRegistrationFixture::coseKey($this->passkey);

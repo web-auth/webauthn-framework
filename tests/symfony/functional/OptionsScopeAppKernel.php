@@ -21,11 +21,11 @@ final class OptionsScopeAppKernel extends AppKernel
 
     public function getCacheDir(): string
     {
-        return sys_get_temp_dir() . '/webauthn-options-scope/cache';
+        return $this->checkoutTemporaryDirectory('options-scope') . '/cache/' . $this->getEnvironment();
     }
 
     public function getLogDir(): string
     {
-        return sys_get_temp_dir() . '/webauthn-options-scope/logs';
+        return $this->checkoutTemporaryDirectory('options-scope') . '/logs';
     }
 }

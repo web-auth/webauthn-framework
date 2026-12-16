@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Webauthn\Bundle\Service;
 
+use Psr\Clock\ClockInterface;
 use Psr\EventDispatcher\EventDispatcherInterface;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
@@ -14,7 +15,6 @@ use Webauthn\Bundle\Repository\CredentialRecordRepositoryInterface;
 use Webauthn\Bundle\Security\Storage\OptionsStorage;
 use Webauthn\CeremonyStep\CeremonyStepManagerFactory;
 use Webauthn\Event\CanDispatchEvents;
-use Webauthn\Event\NullEventDispatcher;
 use Webauthn\MetadataService\CanLogData;
 
 /**
@@ -35,6 +35,7 @@ use Webauthn\MetadataService\CanLogData;
  *         ->forAttestation('example.com')
  *         ->verify($request);
  *     // $result->credentialRecord is already persisted
+ *     // For SPC, require $result->spc?->registrationPaymentVerified === true before reporting enrollment.
  *
  *     // Authentication
  *     $result = $this->verifier
@@ -61,7 +62,7 @@ final class WebauthnResponseVerifier implements CanLogData, CanDispatchEvents
 {
     private LoggerInterface $logger;
 
-    private EventDispatcherInterface $eventDispatcher;
+    private ?EventDispatcherInterface $eventDispatcher = null;
 
     public function __construct(
         private readonly SerializerInterface $serializer,
@@ -72,9 +73,9 @@ final class WebauthnResponseVerifier implements CanLogData, CanDispatchEvents
         private readonly AuthenticatorAssertionResponseValidator $assertionValidator,
         private readonly CeremonyStepManagerFactory $ceremonyStepManagerFactory,
         private readonly bool $ceremonyOriginPinning = false,
+        private readonly ?ClockInterface $clock = null,
     ) {
         $this->logger = new NullLogger();
-        $this->eventDispatcher = new NullEventDispatcher();
     }
 
     public function setLogger(LoggerInterface $logger): void
@@ -97,9 +98,12 @@ final class WebauthnResponseVerifier implements CanLogData, CanDispatchEvents
             $this->repository,
             $this->ceremonyStepManagerFactory,
             $rpId,
+            $this->clock,
         );
         $verifier->setLogger($this->logger);
-        $verifier->setEventDispatcher($this->eventDispatcher);
+        if ($this->eventDispatcher !== null) {
+            $verifier->setEventDispatcher($this->eventDispatcher);
+        }
 
         return $verifier->withCeremonyOriginPinning($this->ceremonyOriginPinning);
     }
@@ -113,9 +117,12 @@ final class WebauthnResponseVerifier implements CanLogData, CanDispatchEvents
             $this->repository,
             $this->ceremonyStepManagerFactory,
             $rpId,
+            $this->clock,
         );
         $verifier->setLogger($this->logger);
-        $verifier->setEventDispatcher($this->eventDispatcher);
+        if ($this->eventDispatcher !== null) {
+            $verifier->setEventDispatcher($this->eventDispatcher);
+        }
 
         return $verifier->withCeremonyOriginPinning($this->ceremonyOriginPinning);
     }

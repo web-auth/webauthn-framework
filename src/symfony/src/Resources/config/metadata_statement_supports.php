@@ -7,6 +7,7 @@ use function Symfony\Component\DependencyInjection\Loader\Configurator\param;
 use function Symfony\Component\DependencyInjection\Loader\Configurator\service;
 use Webauthn\AttestationStatement\AndroidKeyAttestationStatementSupport;
 use Webauthn\AttestationStatement\AppleAttestationStatementSupport;
+use Webauthn\AttestationStatement\AttestationStatementSupportManager;
 use Webauthn\AttestationStatement\CompoundAttestationStatementSupport;
 use Webauthn\AttestationStatement\FidoU2FAttestationStatementSupport;
 use Webauthn\AttestationStatement\PackedAttestationStatementSupport;
@@ -28,7 +29,8 @@ return static function (ContainerConfigurator $container): void {
     $service
         ->set(FidoU2FAttestationStatementSupport::class);
     $service
-        ->set(CompoundAttestationStatementSupport::class);
+        ->set(CompoundAttestationStatementSupport::class)
+        ->call('setAttestationStatementSupportManager', [service(AttestationStatementSupportManager::class)]);
     $service
         ->set(AndroidKeyAttestationStatementSupport::class);
     $service

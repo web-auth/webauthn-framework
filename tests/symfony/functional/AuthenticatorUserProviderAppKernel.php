@@ -21,11 +21,11 @@ final class AuthenticatorUserProviderAppKernel extends AppKernel
 
     public function getCacheDir(): string
     {
-        return sys_get_temp_dir() . '/webauthn-authenticator-user-provider/cache';
+        return $this->checkoutTemporaryDirectory('authenticator-user-provider') . '/cache/' . $this->getEnvironment();
     }
 
     public function getLogDir(): string
     {
-        return sys_get_temp_dir() . '/webauthn-authenticator-user-provider/logs';
+        return $this->checkoutTemporaryDirectory('authenticator-user-provider') . '/logs';
     }
 }

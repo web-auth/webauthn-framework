@@ -120,6 +120,14 @@ final class CeremonyStepManagerFactory implements CanDispatchEvents
         $this->allowSubdomains = $allowSubdomains;
     }
 
+    /**
+     * @internal Adjust the subdomain policy of an isolated factory without replacing its allowed origins.
+     */
+    public function setAllowSubdomains(bool $allowSubdomains): void
+    {
+        $this->allowSubdomains = $allowSubdomains;
+    }
+
     public function setExtensionOutputCheckerHandler(ExtensionOutputCheckerHandler $extensionOutputCheckerHandler): void
     {
         $this->extensionOutputCheckerHandler = $extensionOutputCheckerHandler;

@@ -352,6 +352,7 @@ return static function (ContainerConfigurator $container): void {
             service('webauthn.authenticator_attestation_response_validator.conditional_creation')
         )
         ->arg('$ceremonyOriginPinning', param('webauthn.ceremony_origin_pinning'))
+        ->arg('$clock', service('webauthn.clock'))
         ->public();
 
     $service
