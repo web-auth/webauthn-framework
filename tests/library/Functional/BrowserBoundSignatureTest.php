@@ -20,6 +20,7 @@ use const OPENSSL_ALGO_SHA256;
 use const OPENSSL_KEYTYPE_EC;
 use OpenSSLAsymmetricKey;
 use ParagonIE\ConstantTime\Base64UrlSafe;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use const STR_PAD_LEFT;
 use function strlen;
@@ -32,6 +33,7 @@ use Webauthn\AuthenticatorAssertionResponse;
 use Webauthn\AuthenticatorAssertionResponseValidator;
 use Webauthn\AuthenticatorAttestationResponse;
 use Webauthn\AuthenticatorAttestationResponseValidator;
+use Webauthn\AuthenticatorSelectionCriteria;
 use Webauthn\CeremonyStep\CeremonyStepManagerFactory;
 use Webauthn\ClientDataCollector\ClientDataCollectorManager;
 use Webauthn\ClientDataCollector\PaymentClientDataCollector;
@@ -80,6 +82,8 @@ final class BrowserBoundSignatureTest extends AbstractTestCase
 
     private const CHALLENGE = 'a challenge of the relying party';
 
+    private const SHARED_REGISTRATION = __DIR__ . '/../../fixtures/spc/registration-with-bbk.json';
+
     private OpenSSLAsymmetricKey $passkey;
 
     private OpenSSLAsymmetricKey $browserBoundKey;
@@ -100,6 +104,49 @@ final class BrowserBoundSignatureTest extends AbstractTestCase
         $credentialRecord = $this->register(true, true);
 
         static::assertSame($this->credentialId, $credentialRecord->publicKeyCredentialId);
+    }
+
+    /**
+     * @return iterable<string, array{string, bool, bool}>
+     */
+    public static function sharedRegistrationEncodings(): iterable
+    {
+        yield 'default preferences, unpadded base64url' => ['default', true, false];
+        yield 'explicit preferences, padded base64url' => ['explicit', true, true];
+        yield 'default preferences, unpadded standard base64' => ['default', false, false];
+        yield 'explicit preferences, padded standard base64' => ['explicit', false, true];
+    }
+
+    /**
+     * The registration in `tests/fixtures/spc/registration-with-bbk.json` is the payload the Stimulus registration
+     * controller tests expect it to post. It verifies here with the browser-bound signature in every encoding the
+     * controller may forward from `toJSON()`, so the payload the controller rebuilds is one the server accepts.
+     */
+    #[Test]
+    #[DataProvider('sharedRegistrationEncodings')]
+    public function theRegistrationPayloadSharedWithStimulusVerifies(
+        string $variant,
+        bool $urlSafe,
+        bool $padded
+    ): void {
+        $fixture = self::sharedRegistration();
+        $data = $fixture['credential'];
+        $signature = Base64UrlSafe::decodeNoPadding(
+            $data['clientExtensionResults']['payment']['browserBoundSignature']['signature']
+        );
+        $encoded = base64_encode($signature);
+        static::assertStringEndsWith('=', $encoded);
+        static::assertMatchesRegularExpression('~[+/]~', $encoded);
+        if ($urlSafe) {
+            $encoded = strtr($encoded, '+/', '-_');
+        }
+        $data['clientExtensionResults']['payment']['browserBoundSignature']['signature'] = $padded
+            ? $encoded
+            : rtrim($encoded, '=');
+
+        $record = $this->checkSharedRegistration($data, $variant, $fixture['options'][$variant]);
+
+        static::assertSame(Base64UrlSafe::decodeNoPadding($data['id']), $record->publicKeyCredentialId);
     }
 
     #[Test]
@@ -561,6 +608,50 @@ final class BrowserBoundSignatureTest extends AbstractTestCase
             null,
             AuthenticationExtensions::create([PaymentExtension::register()]),
         );
+
+        return AuthenticatorAttestationResponseValidator::create($this->ceremonyStepManagerFactory()->creationCeremony())
+            ->check($response, $options, self::RP_ID);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private static function sharedRegistration(): array
+    {
+        return json_decode(file_get_contents(self::SHARED_REGISTRATION) ?: '', true, flags: JSON_THROW_ON_ERROR);
+    }
+
+    /**
+     * Checks the shared registration against the options it was issued with, after making sure the serializer still
+     * issues them as the fixture records them.
+     *
+     * @param array<string, mixed> $data
+     * @param array<string, mixed> $wireOptions
+     */
+    private function checkSharedRegistration(array $data, string $variant, array $wireOptions): CredentialRecord
+    {
+        $algorithm = PublicKeyCredentialParameters::createPk(Algorithms::COSE_ALGORITHM_ES256);
+        $options = PublicKeyCredentialCreationOptions::create(
+            PublicKeyCredentialRpEntity::create('Test RP', self::RP_ID),
+            PublicKeyCredentialUserEntity::create(
+                'example',
+                Base64UrlSafe::decodeNoPadding($wireOptions['user']['id']),
+                'Example User'
+            ),
+            Base64UrlSafe::decodeNoPadding($wireOptions['challenge']),
+            [$algorithm],
+            AuthenticatorSelectionCriteria::create('platform', 'required', 'required'),
+            PublicKeyCredentialCreationOptions::ATTESTATION_CONVEYANCE_PREFERENCE_NONE,
+            [],
+            null,
+            AuthenticationExtensions::create([PaymentExtension::register($variant === 'explicit' ? [$algorithm] : null)]),
+        );
+        $serializedOptions = $this->getSerializer()
+            ->serialize($options, 'json');
+        static::assertSame($wireOptions, json_decode($serializedOptions, true, flags: JSON_THROW_ON_ERROR));
+        $response = $this->deserialize($data)
+            ->response;
+        static::assertInstanceOf(AuthenticatorAttestationResponse::class, $response);
 
         return AuthenticatorAttestationResponseValidator::create($this->ceremonyStepManagerFactory()->creationCeremony())
             ->check($response, $options, self::RP_ID);
