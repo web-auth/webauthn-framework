@@ -116,7 +116,11 @@ final readonly class Configuration implements ConfigurationInterface
             ->end()
             ->booleanNode('ceremony_origin_pinning')
             ->info(
-                'Require the authenticator response to be produced on the very origin the ceremony was started on, on top of the allow list. Defaults to the value passed to WebauthnAttestationVerifier::withCeremonyOriginPinning() / WebauthnAssertionVerifier::withCeremonyOriginPinning(). Fails closed: ceremonies stored without an origin are rejected, so keep it disabled for native app facets (android:apk-key-hash:...) and for flows whose options request and ceremony do not share an origin. See https://github.com/w3c/webauthn/issues/2466'
+                'For ordinary WebAuthn, require the response origin to match the origin of the HTTP options request in addition to the allow list.'
+                . ' The verifier helpers use this setting as their default. Override it on a verifier with withCeremonyOriginPinning().'
+                . ' When enabled, stored ceremonies without an origin are rejected. Keep it disabled for native app facets (android:apk-key-hash:...) and ordinary flows whose options request and ceremony use different origins.'
+                . ' SPC verification checks the caller origin, framing and top origin from the issued SpcContext. The options endpoint may use a different HTTP origin.'
+                . ' See https://github.com/w3c/webauthn/issues/2466'
             )
             ->defaultFalse()
             ->end()

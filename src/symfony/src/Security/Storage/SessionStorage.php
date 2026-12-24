@@ -6,14 +6,18 @@ namespace Webauthn\Bundle\Security\Storage;
 
 use function array_key_exists;
 use function is_array;
+use function is_bool;
+use function is_int;
 use function is_string;
 use function sprintf;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
+use Webauthn\Exception\InvalidDataException;
 use Webauthn\PublicKeyCredentialOptions;
 use Webauthn\PublicKeyCredentialUserEntity;
+use Webauthn\SecurePaymentConfirmation\SpcContext;
 
-final readonly class SessionStorage implements OptionsStorage
+final readonly class SessionStorage implements SpcOptionsStorage
 {
     private const SESSION_PARAMETER = 'WEBAUTHN_PUBLIC_KEY_OPTIONS';
 
@@ -30,12 +34,22 @@ final readonly class SessionStorage implements OptionsStorage
             self::SESSION_PARAMETER,
             hash('xxh128', $item->getPublicKeyCredentialOptions()->challenge)
         );
-        $session->set($key, [
+        $sessionValue = [
             'options' => $item->getPublicKeyCredentialOptions(),
             'userEntity' => $item->getPublicKeyCredentialUserEntity(),
             'ceremonyOrigin' => $item->getCeremonyOrigin(),
             'scope' => $item->getScope(),
-        ]);
+        ];
+        $context = $item->getSpcContext();
+        if ($context !== null) {
+            $sessionValue['spcContext'] = [
+                'origin' => $context->origin,
+                'topOrigin' => $context->topOrigin,
+                'crossOrigin' => $context->crossOrigin,
+                'expiresAt' => $context->expiresAt,
+            ];
+        }
+        $session->set($key, $sessionValue);
     }
 
     public function get(string $challenge): Item
@@ -69,6 +83,25 @@ final readonly class SessionStorage implements OptionsStorage
             'No valid ceremony origin available for this session.'
         );
 
-        return Item::create($publicKeyCredentialRequestOptions, $userEntity, $ceremonyOrigin)->withScope($scope);
+        $item = Item::create($publicKeyCredentialRequestOptions, $userEntity, $ceremonyOrigin)->withScope($scope);
+        return array_key_exists('spcContext', $sessionValue)
+            ? $item->withSpc(self::restoreSpcContext($sessionValue['spcContext']))
+            : $item;
+    }
+
+    private static function restoreSpcContext(mixed $context): SpcContext
+    {
+        (is_array($context)
+            && is_string($context['origin'] ?? null)
+            && is_string($context['topOrigin'] ?? null)
+            && is_bool($context['crossOrigin'] ?? null)
+            && is_int($context['expiresAt'] ?? null))
+            || throw new BadRequestHttpException('No valid SPC context available for this session.');
+
+        try {
+            return new SpcContext($context['origin'], $context['topOrigin'], $context['crossOrigin'], $context['expiresAt']);
+        } catch (InvalidDataException $exception) {
+            throw new BadRequestHttpException('No valid SPC context available for this session.', $exception);
+        }
     }
 }

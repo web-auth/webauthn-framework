@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace Webauthn\Tests\Unit;
 
+use const JSON_THROW_ON_ERROR;
 use ParagonIE\ConstantTime\Base64UrlSafe;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Webauthn\CollectedClientData;
+use Webauthn\Denormalizer\CollectedClientDataDenormalizer;
 use Webauthn\Exception\InvalidDataException;
 
 /**
@@ -120,6 +122,38 @@ final class CollectedClientDataTest extends TestCase
         ]);
 
         static::assertFalse($collectedClientData->has('tokenBinding'));
+    }
+
+    #[Test]
+    #[DataProvider('invalidSpcClientDataContext')]
+    public function refusesParsedSpcDataWithDifferentBytesOrInvalidFields(mixed $parsed): void
+    {
+        $raw = json_encode([
+            'type' => 'webauthn.create',
+            'origin' => 'https://payment.example.test',
+            'challenge' => Base64UrlSafe::encodeUnpadded('challenge'),
+        ], JSON_THROW_ON_ERROR);
+
+        $this->expectException(InvalidDataException::class);
+        $this->expectExceptionMessage('SPC client data bytes do not match.');
+        (new CollectedClientDataDenormalizer())->denormalize($raw, CollectedClientData::class, 'json', [
+            CollectedClientDataDenormalizer::SPC_CLIENT_DATA => $parsed,
+        ]);
+    }
+
+    public static function invalidSpcClientDataContext(): iterable
+    {
+        $fields = [
+            'type' => 'webauthn.create',
+            'origin' => 'https://payment.example.test',
+            'challenge' => Base64UrlSafe::encodeUnpadded('challenge'),
+        ];
+        $raw = json_encode($fields, JSON_THROW_ON_ERROR);
+
+        yield 'non-array context' => [$raw];
+        yield 'same parsed fields with different original bytes' => [["\n" . $raw, $fields]];
+        yield 'matching bytes with missing fields' => [[$raw]];
+        yield 'matching bytes with non-array fields' => [[$raw, (object) $fields]];
     }
 
     #[Test]

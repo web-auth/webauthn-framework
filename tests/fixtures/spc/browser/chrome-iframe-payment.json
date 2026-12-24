@@ -1,0 +1,82 @@
+{
+    "version": 1,
+    "browser": {
+        "product": "Google Chrome 159.0.8154.58",
+        "platform": "Linux 7.0.0-48-generic x86_64",
+        "authenticator": "DevTools virtual internal CTAP 2.1 authenticator with resident keys and UV",
+        "confirmation": "Page.setSPCTransactionMode autoAccept"
+    },
+    "credential": {
+        "authenticatorAttachment": "platform",
+        "clientExtensionResults": {},
+        "id": "AMB8mm-Q_h3_7WrTCPmiwKljKNWp64H_RdBwFR3a_ek",
+        "rawId": "AMB8mm-Q_h3_7WrTCPmiwKljKNWp64H_RdBwFR3a_ek",
+        "response": {
+            "authenticatorData": "nnlGFBj9NSxUBsMGKMfh451GOz0NK-3UkdLiJ5ReN1EFAAAAAg",
+            "clientDataJSON": "eyJ0eXBlIjoicGF5bWVudC5nZXQiLCJjaGFsbGVuZ2UiOiJlcVZMVWVBRVJLckl0OVRiVXQydDZ1THJ0a3NKeEQ4Uy1iQWc4QnhvYUFNIiwib3JpZ2luIjoiaHR0cHM6Ly9wYXltZW50LmxvY2FsaG9zdDozNzU0NyIsImNyb3NzT3JpZ2luIjp0cnVlLCJ0b3BPcmlnaW4iOiJodHRwczovL21lcmNoYW50LmxvY2FsaG9zdDozNzU0NyIsInBheW1lbnQiOnsicnBJZCI6InBheW1lbnQubG9jYWxob3N0IiwidG9wT3JpZ2luIjoiaHR0cHM6Ly9tZXJjaGFudC5sb2NhbGhvc3Q6Mzc1NDciLCJwYXllZU5hbWUiOiJEaXNwb3NhYmxlIHRlc3QgbWVyY2hhbnQiLCJwYXltZW50RW50aXRpZXNMb2dvcyI6W10sInRvdGFsIjp7InZhbHVlIjoiMC4wMCIsImN1cnJlbmN5IjoiVVNEIn0sImluc3RydW1lbnQiOnsiaWNvbiI6IiIsImRpc3BsYXlOYW1lIjoiRGlzcG9zYWJsZSB0ZXN0IGNhcmQifX19",
+            "signature": "MEQCICHgD8wL7cnKFezkB1TXgbDL_hcrorba6QYSPW6bN2AvAiB2tURPK2zS-a8WzQiMdDnY9iQ-risF77MjcoLL-gFUQg",
+            "userHandle": "tW5Vf5_aJOTSObHDEih6G2iL0wj4PN6g_KOfMMX5TN7axppuOkFBnCztlgUEO0hu2zaBTPUb4S05p13t9Y2KnQ"
+        },
+        "type": "public-key"
+    },
+    "options": {
+        "challenge": "eqVLUeAERKrIt9TbUt2t6uLrtksJxD8S-bAg8BxoaAM",
+        "extensions": {
+            "payment": {
+                "isPayment": true,
+                "rpId": "payment.localhost",
+                "topOrigin": "https://merchant.localhost:37547",
+                "total": {
+                    "currency": "USD",
+                    "value": "0.00"
+                },
+                "instrument": {
+                    "displayName": "Disposable test card",
+                    "icon": "data:image/png;base64,AA==",
+                    "iconMustBeShown": false
+                },
+                "payeeName": "Disposable test merchant"
+            }
+        },
+        "rpId": "payment.localhost",
+        "allowCredentials": [
+            {
+                "type": "public-key",
+                "id": "AMB8mm-Q_h3_7WrTCPmiwKljKNWp64H_RdBwFR3a_ek"
+            }
+        ],
+        "userVerification": "required"
+    },
+    "expectedClientDataJSON": "eyJ0eXBlIjoicGF5bWVudC5nZXQiLCJjaGFsbGVuZ2UiOiJlcVZMVWVBRVJLckl0OVRiVXQydDZ1THJ0a3NKeEQ4Uy1iQWc4QnhvYUFNIiwib3JpZ2luIjoiaHR0cHM6Ly9wYXltZW50LmxvY2FsaG9zdDozNzU0NyIsImNyb3NzT3JpZ2luIjp0cnVlLCJ0b3BPcmlnaW4iOiJodHRwczovL21lcmNoYW50LmxvY2FsaG9zdDozNzU0NyIsInBheW1lbnQiOnsicnBJZCI6InBheW1lbnQubG9jYWxob3N0IiwidG9wT3JpZ2luIjoiaHR0cHM6Ly9tZXJjaGFudC5sb2NhbGhvc3Q6Mzc1NDciLCJwYXllZU5hbWUiOiJEaXNwb3NhYmxlIHRlc3QgbWVyY2hhbnQiLCJwYXltZW50RW50aXRpZXNMb2dvcyI6W10sInRvdGFsIjp7InZhbHVlIjoiMC4wMCIsImN1cnJlbmN5IjoiVVNEIn0sImluc3RydW1lbnQiOnsiaWNvbiI6IiIsImRpc3BsYXlOYW1lIjoiRGlzcG9zYWJsZSB0ZXN0IGNhcmQifX19",
+    "context": {
+        "origin": "https://payment.localhost:37547",
+        "topOrigin": "https://merchant.localhost:37547",
+        "crossOrigin": true,
+        "expiresAt": 1797377220
+    },
+    "verificationTime": "2026-12-15T23:17:00+00:00",
+    "credentialPublicKey": "pQECAyYgASFYIFgDWpwNxcJJMwjd37xfL0jS8WRWhhngSes8hyeMczdYIlggDrCnjeLeRiUmFA4SE2hCx7UGVNUgK77CljbIm6ohO2g",
+    "record": {
+        "publicKeyCredentialId": "AMB8mm-Q_h3_7WrTCPmiwKljKNWp64H_RdBwFR3a_ek",
+        "type": "public-key",
+        "transports": [
+            "internal"
+        ],
+        "attestationType": "none",
+        "trustPath": [],
+        "aaguid": "01020304-0506-0708-0102-030405060708",
+        "credentialPublicKey": "pQECAyYgASFYIFgDWpwNxcJJMwjd37xfL0jS8WRWhhngSes8hyeMczdYIlggDrCnjeLeRiUmFA4SE2hCx7UGVNUgK77CljbIm6ohO2g",
+        "userHandle": "tW5Vf5_aJOTSObHDEih6G2iL0wj4PN6g_KOfMMX5TN7axppuOkFBnCztlgUEO0hu2zaBTPUb4S05p13t9Y2KnQ",
+        "counter": 1,
+        "backupEligible": false,
+        "backupStatus": false,
+        "uvInitialized": true,
+        "rpId": "payment.localhost"
+    },
+    "issuedBrowserInstrument": {
+        "displayName": "Disposable test card",
+        "icon": "data:image/png;base64,AA==",
+        "iconMustBeShown": false
+    },
+    "expectedSignedIcon": ""
+}

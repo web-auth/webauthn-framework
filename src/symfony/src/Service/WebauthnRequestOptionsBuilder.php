@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Webauthn\Bundle\Service;
 
+use LogicException;
+use Psr\Clock\ClockInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Serializer\SerializerInterface;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
@@ -58,8 +60,9 @@ final class WebauthnRequestOptionsBuilder extends AbstractWebauthnOptionsBuilder
         CredentialRecordRepositoryInterface $credentialRepository,
         private readonly string $rpId,
         private ?FakeCredentialGenerator $fakeCredentialGenerator = null,
+        ?ClockInterface $clock = null,
     ) {
-        parent::__construct($storage, $serializer, $validator, $credentialRepository);
+        parent::__construct($storage, $serializer, $validator, $credentialRepository, $clock);
     }
 
     public function withUser(PublicKeyCredentialUserEntity|UserEntityGuesser $user): static
@@ -136,7 +139,7 @@ final class WebauthnRequestOptionsBuilder extends AbstractWebauthnOptionsBuilder
 
     protected function shouldParseClientRequest(): bool
     {
-        return parent::shouldParseClientRequest() || $this->fakeCredentialGenerator !== null;
+        return $this->spcContext === null && (parent::shouldParseClientRequest() || $this->fakeCredentialGenerator !== null);
     }
 
     protected function assembleOptions(
@@ -144,7 +147,9 @@ final class WebauthnRequestOptionsBuilder extends AbstractWebauthnOptionsBuilder
         ?PublicKeyCredentialUserEntity $userEntity,
         ?object $optionsRequest,
     ): PublicKeyCredentialOptions {
-        $allowCredentials = $this->resolveAllowCredentials($request, $userEntity, $optionsRequest);
+        $allowCredentials = $this->spcContext === null
+            ? $this->resolveAllowCredentials($request, $userEntity, $optionsRequest)
+            : ($this->allowCredentials ?? throw new LogicException('SPC payment requires an explicit credential list.'));
 
         $userVerification = $this->userVerification;
         $extensions = $this->extensions;

@@ -1,0 +1,63 @@
+{
+    "version": 1,
+    "generator": "tests/generate-spc-replay.php packed-registration",
+    "credential": {
+        "id": "gZRaUb_DMA4YDiSodIN90f5L_DCKk2TqzyUtAdy04RY",
+        "rawId": "gZRaUb_DMA4YDiSodIN90f5L_DCKk2TqzyUtAdy04RY",
+        "type": "public-key",
+        "response": {
+            "clientDataJSON": "77u_ewogICAgIm9yaWdpbiI6ICJodHRwczpcL1wvcGF5bWVudC5leGFtcGxlLnRlc3QiLAogICAgImNoYWxsZW5nZSI6ICIxOWp5WGx6U05qRi1ZbEt0dkE1YUlnaFpwQXBNTjJqQXpUTEp6bTFkajRnIiwKICAgICJjcm9zc09yaWdpbiI6IGZhbHNlLAogICAgInR5cGUiOiAid2ViYXV0aG4uY3JlYXRlIiwKICAgICJwYXltZW50IjogewogICAgICAgICJicm93c2VyQm91bmRQdWJsaWNLZXkiOiAicFFFQ0F5WWdBU0ZZSUpXVUl2WkFaWkpxcWFPb3FHQVdNUzBMX2NSTlFTeEZNYlJWQ1dxWG90RUJJbGdnN1Y4NlJRc2RtNnF6eW9xTU9OY2UtQThHWHFyd2xOZWZsaFBYeW52XzBGdyIKICAgIH0sCiAgICAib3RoZXJfa2V5c19jYW5fYmVfYWRkZWRfaGVyZSI6ICJBbiB1bmZhbWlsaWFyIHNpZ25lZCBmaWVsZCIKfQ",
+            "attestationObject": "o2NmbXRmcGFja2VkaGF1dGhEYXRhWKRDeiks2Ydw5MPcsIOfHxR7n-uhnZsRQe7nE-SemJNJ2EUAAAAAAAAAAAAAAAAAAAAAAAAAAAAggZRaUb_DMA4YDiSodIN90f5L_DCKk2TqzyUtAdy04RalAQIDJiABIVggrfo4UnHUSZtO8QiN0MeVqLUywSpaAHNl3iagcTzTgYEiWCD78Ct9TJJ4mQU5v1kx8PE9FWd18UHGdEzB1BJwuHFT22dhdHRTdG10omNhbGcmY3NpZ1hGMEQCIEk3LRyApHivVT1nNWh2jnJDvSJostlppWzc4FAJ32kcAiBFM6CRwVAlIq6hpDJlganNebKSzrW1GwyZjRGXFdn9uA",
+            "transports": [
+                "internal"
+            ]
+        },
+        "clientExtensionResults": {
+            "payment": {
+                "browserBoundSignature": {
+                    "signature": "MEUCIAYHI4-haRkg7V7aUf7WKrWAbIlrfw_shB3RoQm388sUAiEAgUflQVkyNa5JhJ5zrCKm6tChP8XOVs6zIxEIojJY4YA"
+                }
+            }
+        },
+        "authenticatorAttachment": "platform"
+    },
+    "options": {
+        "challenge": "19jyXlzSNjF-YlKtvA5aIghZpApMN2jAzTLJzm1dj4g",
+        "extensions": {
+            "payment": {
+                "isPayment": true
+            }
+        },
+        "rp": {
+            "id": "payment.example.test",
+            "name": "SPC test RP"
+        },
+        "user": {
+            "id": "aosjNx9-rEK7EMnwPWdovxv8t6Aqa0L3ZRkCcy7MTsdAxRxybTn8440qTAjRIO0mIAorLhXnmhdfzACE6F2rpw",
+            "name": "Test name",
+            "displayName": "Test display name"
+        },
+        "pubKeyCredParams": [
+            {
+                "type": "public-key",
+                "alg": -7
+            }
+        ],
+        "authenticatorSelection": {
+            "requireResidentKey": null,
+            "authenticatorAttachment": "platform",
+            "userVerification": "required",
+            "residentKey": "preferred"
+        },
+        "excludeCredentials": []
+    },
+    "expectedClientDataJSON": "77u_ewogICAgIm9yaWdpbiI6ICJodHRwczpcL1wvcGF5bWVudC5leGFtcGxlLnRlc3QiLAogICAgImNoYWxsZW5nZSI6ICIxOWp5WGx6U05qRi1ZbEt0dkE1YUlnaFpwQXBNTjJqQXpUTEp6bTFkajRnIiwKICAgICJjcm9zc09yaWdpbiI6IGZhbHNlLAogICAgInR5cGUiOiAid2ViYXV0aG4uY3JlYXRlIiwKICAgICJwYXltZW50IjogewogICAgICAgICJicm93c2VyQm91bmRQdWJsaWNLZXkiOiAicFFFQ0F5WWdBU0ZZSUpXVUl2WkFaWkpxcWFPb3FHQVdNUzBMX2NSTlFTeEZNYlJWQ1dxWG90RUJJbGdnN1Y4NlJRc2RtNnF6eW9xTU9OY2UtQThHWHFyd2xOZWZsaFBYeW52XzBGdyIKICAgIH0sCiAgICAib3RoZXJfa2V5c19jYW5fYmVfYWRkZWRfaGVyZSI6ICJBbiB1bmZhbWlsaWFyIHNpZ25lZCBmaWVsZCIKfQ",
+    "context": {
+        "origin": "https://payment.example.test",
+        "topOrigin": "https://payment.example.test",
+        "crossOrigin": false,
+        "expiresAt": 1767268860
+    },
+    "verificationTime": "2026-01-01T12:00:00Z",
+    "credentialPublicKey": "pQECAyYgASFYIK36OFJx1EmbTvEIjdDHlai1MsEqWgBzZd4moHE804GBIlgg-_ArfUySeJkFOb9ZMfDxPRVndfFBxnRMwdQScLhxU9s"
+}

@@ -12,6 +12,7 @@ use function strlen;
 use Webauthn\Bundle\Security\Storage\Item;
 use Webauthn\PublicKeyCredentialRequestOptions;
 use Webauthn\PublicKeyCredentialUserEntity;
+use Webauthn\Tests\SpcCeremonyFixture;
 
 /**
  * @internal
@@ -111,6 +112,24 @@ final class ItemTest extends TestCase
         static::assertTrue($item->isRedeemableBy('firewall.main'));
         static::assertInstanceOf(PublicKeyCredentialRequestOptions::class, $item->getPublicKeyCredentialOptions());
         static::assertNull($item->getPublicKeyCredentialUserEntity());
+        static::assertNull($item->getSpcContext());
+    }
+
+    #[Test]
+    public function markingAnItemKeepsTheOriginalAndPreventsOrdinaryRedemption(): void
+    {
+        $origin = 'https://issuer.example.test';
+        $legacy = Item::create($this->options(), null, $origin)->withScope('spc-payment');
+        $context = SpcCeremonyFixture::context(top: SpcCeremonyFixture::MERCHANT, cross: true);
+        $marked = $legacy->withSpc($context);
+
+        static::assertNull($legacy->getSpcContext());
+        static::assertTrue($legacy->isRedeemableBy('spc-payment'));
+        static::assertSame($context, $marked->getSpcContext());
+        static::assertSame($origin, $marked->getCeremonyOrigin());
+        static::assertSame('spc-payment', $marked->getScope());
+        static::assertFalse($marked->isRedeemableBy('spc-payment'));
+        static::assertFalse($marked->withScope(null)->isRedeemableBy(null));
     }
 
     private function options(): PublicKeyCredentialRequestOptions

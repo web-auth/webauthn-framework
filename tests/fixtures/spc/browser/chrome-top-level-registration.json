@@ -1,0 +1,64 @@
+{
+    "version": 1,
+    "browser": {
+        "product": "Google Chrome 159.0.8154.58",
+        "platform": "Linux 7.0.0-48-generic x86_64",
+        "authenticator": "DevTools virtual internal CTAP 2.1 authenticator with resident keys and UV",
+        "confirmation": "Page.setSPCTransactionMode autoAccept"
+    },
+    "credential": {
+        "authenticatorAttachment": "platform",
+        "clientExtensionResults": {},
+        "id": "s5prVbBX3gKiUoRTJ28gz0IAsXmlVJaKnEMSjF93ooo",
+        "rawId": "s5prVbBX3gKiUoRTJ28gz0IAsXmlVJaKnEMSjF93ooo",
+        "response": {
+            "attestationObject": "o2NmbXRkbm9uZWdhdHRTdG10oGhhdXRoRGF0YViknnlGFBj9NSxUBsMGKMfh451GOz0NK-3UkdLiJ5ReN1FFAAAAAQECAwQFBgcIAQIDBAUGBwgAILOaa1WwV94ColKEUydvIM9CALF5pVSWipxDEoxfd6KKpQECAyYgASFYIA1cP18vEnDD_NAXDPC0reW_8fY5A9T-zjXApq9Wmr8sIlgg70I8pzghPfNyW9B_AdS9bjg7lb06BaD_0w9ALDRmwtE",
+            "authenticatorData": "nnlGFBj9NSxUBsMGKMfh451GOz0NK-3UkdLiJ5ReN1FFAAAAAQECAwQFBgcIAQIDBAUGBwgAILOaa1WwV94ColKEUydvIM9CALF5pVSWipxDEoxfd6KKpQECAyYgASFYIA1cP18vEnDD_NAXDPC0reW_8fY5A9T-zjXApq9Wmr8sIlgg70I8pzghPfNyW9B_AdS9bjg7lb06BaD_0w9ALDRmwtE",
+            "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uY3JlYXRlIiwiY2hhbGxlbmdlIjoiOEI5Z2VIcjg3T2E3eU9ka2lBRzZzM2hQQTBMT004QmVwT3dUZV9tcUxHSSIsIm9yaWdpbiI6Imh0dHBzOi8vcGF5bWVudC5sb2NhbGhvc3Q6MzgwNTEiLCJjcm9zc09yaWdpbiI6ZmFsc2V9",
+            "publicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEDVw_Xy8ScMP80BcM8LSt5b_x9jkD1P7ONcCmr1aavyzvQjynOCE983Jb0H8B1L1uODuVvToFoP_TD0AsNGbC0Q",
+            "publicKeyAlgorithm": -7,
+            "transports": [
+                "internal"
+            ]
+        },
+        "type": "public-key"
+    },
+    "options": {
+        "rp": {
+            "id": "payment.localhost",
+            "name": "Disposable SPC RP"
+        },
+        "user": {
+            "id": "pjJBgxbN9hikyEbgqQfZ4Y-uF9UEtBgGJYaRBv8bb2bJA7IPPl3iXK3F-7I_F1shlYfQFziyDnV0m3_bfHivYA",
+            "name": "Synthetic user",
+            "displayName": "Synthetic user"
+        },
+        "challenge": "8B9geHr87Oa7yOdkiAG6s3hPA0LOM8BepOwTe_mqLGI",
+        "pubKeyCredParams": [
+            {
+                "type": "public-key",
+                "alg": -7
+            }
+        ],
+        "authenticatorSelection": {
+            "authenticatorAttachment": "platform",
+            "residentKey": "required",
+            "userVerification": "required"
+        },
+        "extensions": {
+            "payment": {
+                "isPayment": true
+            }
+        },
+        "attestation": "none"
+    },
+    "expectedClientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uY3JlYXRlIiwiY2hhbGxlbmdlIjoiOEI5Z2VIcjg3T2E3eU9ka2lBRzZzM2hQQTBMT004QmVwT3dUZV9tcUxHSSIsIm9yaWdpbiI6Imh0dHBzOi8vcGF5bWVudC5sb2NhbGhvc3Q6MzgwNTEiLCJjcm9zc09yaWdpbiI6ZmFsc2V9",
+    "context": {
+        "origin": "https://payment.localhost:38051",
+        "topOrigin": "https://payment.localhost:38051",
+        "crossOrigin": false,
+        "expiresAt": 1797377220
+    },
+    "verificationTime": "2026-12-15T23:17:00+00:00",
+    "credentialPublicKey": "pQECAyYgASFYIA1cP18vEnDD_NAXDPC0reW_8fY5A9T-zjXApq9Wmr8sIlgg70I8pzghPfNyW9B_AdS9bjg7lb06BaD_0w9ALDRmwtE"
+}

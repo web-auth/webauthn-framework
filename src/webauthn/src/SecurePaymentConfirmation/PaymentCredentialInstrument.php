@@ -18,7 +18,7 @@ class PaymentCredentialInstrument
     ) {
         $displayName !== '' || throw InvalidDataException::create($displayName, 'The displayName must not be empty.');
         $icon !== '' || throw InvalidDataException::create($icon, 'The icon must not be empty.');
-        filter_var($icon, FILTER_VALIDATE_URL) !== false || throw InvalidDataException::create(
+        (filter_var($icon, FILTER_VALIDATE_URL) !== false || SpcInputValidation::isDataUrl($icon)) || throw InvalidDataException::create(
             $icon,
             'The icon must be a valid URL.',
         );

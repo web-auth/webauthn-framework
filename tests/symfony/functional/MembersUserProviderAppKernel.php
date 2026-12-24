@@ -23,11 +23,11 @@ final class MembersUserProviderAppKernel extends AppKernel
 
     public function getCacheDir(): string
     {
-        return sys_get_temp_dir() . '/webauthn-members-user-provider/cache';
+        return $this->checkoutTemporaryDirectory('members-user-provider') . '/cache/' . $this->getEnvironment();
     }
 
     public function getLogDir(): string
     {
-        return sys_get_temp_dir() . '/webauthn-members-user-provider/logs';
+        return $this->checkoutTemporaryDirectory('members-user-provider') . '/logs';
     }
 }

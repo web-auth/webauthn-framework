@@ -55,6 +55,16 @@ final class EnterpriseAttestationConveyanceOverrideTest extends WebauthnTestCase
         ],
     ];
 
+    #[Test]
+    public function theEnterpriseAttestationKernelUsesPathsSpecificToTheCheckout(): void
+    {
+        $kernel = new EnterpriseAttestationAppKernel('test');
+        $directory = sys_get_temp_dir() . '/webauthn-enterprise-attestation/' . hash('sha256', $kernel->getProjectDir());
+
+        static::assertSame($directory . '/cache/test', $kernel->getCacheDir());
+        static::assertSame($directory . '/logs', $kernel->getLogDir());
+    }
+
     /**
      * @return iterable<string, array{string, string, array<string, string>}>
      */

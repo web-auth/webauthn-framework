@@ -61,4 +61,11 @@ final class PaymentEntityLogoTest extends TestCase
 
         new PaymentEntityLogo($url, 'Visa');
     }
+
+    #[Test]
+    public function acceptsDataUrlsForImages(): void
+    {
+        $url = 'data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%2F%3E';
+        static::assertSame($url, PaymentEntityLogo::create($url, 'Example network')->url);
+    }
 }

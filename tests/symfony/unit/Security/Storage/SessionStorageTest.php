@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Webauthn\Tests\Bundle\Unit\Security\Storage;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use function sprintf;
@@ -15,6 +16,7 @@ use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Webauthn\Bundle\Security\Storage\Item;
 use Webauthn\Bundle\Security\Storage\SessionStorage;
 use Webauthn\PublicKeyCredentialRequestOptions;
+use Webauthn\Tests\SpcCeremonyFixture;
 
 /**
  * @internal
@@ -36,11 +38,15 @@ final class SessionStorageTest extends TestCase
     #[Test]
     public function anItemStoredWithoutScopeComesBackWithoutScope(): void
     {
-        $storage = new SessionStorage($this->requestStack(new Session(new MockArraySessionStorage())));
+        $session = new Session(new MockArraySessionStorage());
+        $storage = new SessionStorage($this->requestStack($session));
 
         $storage->store(Item::create($this->options(), null));
 
-        static::assertNull($storage->get(self::CHALLENGE)->getScope());
+        static::assertArrayNotHasKey('spcContext', $session->get($this->sessionKey()));
+        $item = $storage->get(self::CHALLENGE);
+        static::assertNull($item->getScope());
+        static::assertNull($item->getSpcContext());
     }
 
     /**
@@ -59,6 +65,7 @@ final class SessionStorageTest extends TestCase
         $item = $storage->get(self::CHALLENGE);
 
         static::assertNull($item->getScope());
+        static::assertNull($item->getSpcContext());
         static::assertSame(self::CHALLENGE, $item->getPublicKeyCredentialOptions()->challenge);
     }
 
@@ -77,6 +84,70 @@ final class SessionStorageTest extends TestCase
         $this->expectExceptionMessage('No valid options scope available for this session.');
 
         $storage->get(self::CHALLENGE);
+    }
+
+    #[Test]
+    public function aMarkedSessionItemRetainsContextMediationAndBinaryValues(): void
+    {
+        $fixture = new SpcCeremonyFixture("credential\0\xff", "user\0\xff");
+        $options = $fixture->registrationOptions('conditional');
+        $context = SpcCeremonyFixture::context();
+        $storage = new SessionStorage($this->requestStack(new Session(new MockArraySessionStorage())));
+        $storage->store(Item::create($options, $options->user, 'https://issuer.example.test')
+            ->withScope('spc-enrollment')->withSpc($context));
+
+        $item = $storage->get($options->challenge);
+        static::assertEquals($context, $item->getSpcContext());
+        static::assertSame('spc-enrollment', $item->getScope());
+        static::assertSame('https://issuer.example.test', $item->getCeremonyOrigin());
+        static::assertSame($fixture->handle, $item->getPublicKeyCredentialUserEntity()?->id);
+        static::assertEquals($options, $item->getPublicKeyCredentialOptions());
+        $this->expectException(BadRequestHttpException::class);
+        $storage->get($options->challenge);
+    }
+
+    #[Test]
+    #[DataProvider('invalidSpcContexts')]
+    public function rejectsMalformedStoredSpcContext(mixed $context): void
+    {
+        $session = new Session(new MockArraySessionStorage());
+        $session->set($this->sessionKey(), [
+            'options' => $this->options(),
+            'userEntity' => null,
+            'scope' => 'spc-payment',
+            'spcContext' => $context,
+        ]);
+        $storage = new SessionStorage($this->requestStack($session));
+
+        $this->expectException(BadRequestHttpException::class);
+        $this->expectExceptionMessage('No valid SPC context available for this session.');
+        try {
+            $storage->get(self::CHALLENGE);
+        } finally {
+            static::assertFalse($session->has($this->sessionKey()));
+        }
+    }
+
+    public static function invalidSpcContexts(): iterable
+    {
+        $context = (array) SpcCeremonyFixture::context();
+        yield 'explicit null marker' => [null];
+        yield 'non-dictionary' => [true];
+        yield 'missing fields' => [[
+            'origin' => $context['origin'],
+        ]];
+        yield 'untyped framing' => [
+            array_replace($context, [
+                'crossOrigin' => 1,
+            ])];
+        yield 'untyped deadline' => [
+            array_replace($context, [
+                'expiresAt' => '123',
+            ])];
+        yield 'inconsistent same-origin context' => [
+            array_replace($context, [
+                'topOrigin' => SpcCeremonyFixture::MERCHANT,
+            ])];
     }
 
     /**

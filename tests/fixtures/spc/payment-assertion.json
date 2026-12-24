@@ -1,0 +1,106 @@
+{
+    "version": 1,
+    "generator": "tests/generate-spc-replay.php payment-assertion",
+    "credential": {
+        "id": "-rh8jq_wxD29f1AWImeDixx-m89gVosxBAu_PU_SGMA",
+        "rawId": "-rh8jq_wxD29f1AWImeDixx-m89gVosxBAu_PU_SGMA",
+        "type": "public-key",
+        "response": {
+            "clientDataJSON": "77u_ewogICAgIm9yaWdpbiI6ICJodHRwczpcL1wvcGF5bWVudC5leGFtcGxlLnRlc3QiLAogICAgImNoYWxsZW5nZSI6ICI1R1JGV05uNk5kY0NUOVZoTmRQX1Jva0xZcVR0ZDFnb2pab2JjTUlIbDFvIiwKICAgICJjcm9zc09yaWdpbiI6IHRydWUsCiAgICAidHlwZSI6ICJwYXltZW50LmdldCIsCiAgICAidG9wT3JpZ2luIjogImh0dHBzOlwvXC9tZXJjaGFudC5leGFtcGxlLnRlc3QiLAogICAgInBheW1lbnQiOiB7CiAgICAgICAgInJwSWQiOiAicGF5bWVudC5leGFtcGxlLnRlc3QiLAogICAgICAgICJ0b3BPcmlnaW4iOiAiaHR0cHM6XC9cL21lcmNoYW50LmV4YW1wbGUudGVzdCIsCiAgICAgICAgInBheWVlTmFtZSI6ICJFeGFtcGxlIENhZlx1MDBlOSIsCiAgICAgICAgInRvdGFsIjogewogICAgICAgICAgICAiY3VycmVuY3kiOiAiVVNEIiwKICAgICAgICAgICAgInZhbHVlIjogIjEyLjMwIgogICAgICAgIH0sCiAgICAgICAgImluc3RydW1lbnQiOiB7CiAgICAgICAgICAgICJkaXNwbGF5TmFtZSI6ICJFeGFtcGxlIGNhcmQiLAogICAgICAgICAgICAiaWNvbiI6ICJkYXRhOmltYWdlXC9naWY7YmFzZTY0LFIwbEdPRGxoQVFBQkFJQUFBQUFBQVBcL1wvXC95SDVCQUVBQUFBQUxBQUFBQUFCQUFFQUFBSUJSQUE3IgogICAgICAgIH0sCiAgICAgICAgImJyb3dzZXJCb3VuZFB1YmxpY0tleSI6ICJwUUVDQXlZZ0FTRllJRDRIOW1XT21PMUg4Q1YySmxZRmRzM1dhaGpxTl94Y29OMVJfOWcydHVpUElsZ2c3cnRHUHlTLVdYQ19SQmc5bHVGUmR6aEFlbDU5d0lPckVKQ0V5RkZRMXRZIgogICAgfSwKICAgICJvdGhlcl9rZXlzX2Nhbl9iZV9hZGRlZF9oZXJlIjogIkFuIHVuZmFtaWxpYXIgc2lnbmVkIGZpZWxkIgp9",
+            "authenticatorData": "Q3opLNmHcOTD3LCDnx8Ue5_roZ2bEUHu5xPknpiTSdgFAAAAAg",
+            "signature": "MEYCIQDVb4jOUDQZm4HUIwgZfZI8EkH2-6O8T1Je1ZoHPqp3lQIhANUcw1Z9ymoRsyUqqrl66I33r4L3zbBYjsjP_FSDtKv4",
+            "userHandle": "8mrOLkZ83aMisf-_c2ffbMnNI8n4kozDabd7Qa1VF3yz4tUb-2djFG49Zei6mlrb0h401_lA9AdCPGlMj0Vx-w"
+        },
+        "clientExtensionResults": {
+            "payment": {
+                "browserBoundSignature": {
+                    "signature": "MEUCIQCT-RYmQpr3ORanqJPrJSDBpHnPeKu_kdoong_DpcD4-wIgFK9w54m105p1IrOTroyXEGODXl4g7YUxxpuJy4aFwiw"
+                }
+            }
+        },
+        "authenticatorAttachment": "platform"
+    },
+    "options": {
+        "challenge": "5GRFWNn6NdcCT9VhNdP_RokLYqTtd1gojZobcMIHl1o",
+        "extensions": {
+            "payment": {
+                "isPayment": true,
+                "rpId": "payment.example.test",
+                "topOrigin": "https://merchant.example.test",
+                "total": {
+                    "currency": "USD",
+                    "value": "12.30"
+                },
+                "instrument": {
+                    "displayName": "Example card",
+                    "icon": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+                    "iconMustBeShown": true
+                },
+                "payeeName": "Example Caf\u00e9"
+            }
+        },
+        "rpId": "payment.example.test",
+        "allowCredentials": [
+            {
+                "type": "public-key",
+                "id": "-rh8jq_wxD29f1AWImeDixx-m89gVosxBAu_PU_SGMA",
+                "transports": [
+                    "internal"
+                ]
+            }
+        ],
+        "userVerification": "required"
+    },
+    "expectedPaymentRequest": {
+        "methodData": [
+            {
+                "supportedMethods": "secure-payment-confirmation",
+                "data": {
+                    "rpId": "payment.example.test",
+                    "challenge": "e4644558d9fa35d7024fd56135d3ff46890b62a4ed7758288d9a1b70c207975a",
+                    "credentialIds": [
+                        "fab87c8eaff0c43dbd7f50162267838b1c7e9bcf60568b31040bbf3d4fd218c0"
+                    ],
+                    "payeeName": "Example Caf\u00e9",
+                    "instrument": {
+                        "displayName": "Example card",
+                        "icon": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+                        "iconMustBeShown": true
+                    }
+                }
+            }
+        ],
+        "details": {
+            "total": {
+                "label": "Total",
+                "amount": {
+                    "currency": "USD",
+                    "value": "12.30"
+                }
+            }
+        }
+    },
+    "expectedClientDataJSON": "77u_ewogICAgIm9yaWdpbiI6ICJodHRwczpcL1wvcGF5bWVudC5leGFtcGxlLnRlc3QiLAogICAgImNoYWxsZW5nZSI6ICI1R1JGV05uNk5kY0NUOVZoTmRQX1Jva0xZcVR0ZDFnb2pab2JjTUlIbDFvIiwKICAgICJjcm9zc09yaWdpbiI6IHRydWUsCiAgICAidHlwZSI6ICJwYXltZW50LmdldCIsCiAgICAidG9wT3JpZ2luIjogImh0dHBzOlwvXC9tZXJjaGFudC5leGFtcGxlLnRlc3QiLAogICAgInBheW1lbnQiOiB7CiAgICAgICAgInJwSWQiOiAicGF5bWVudC5leGFtcGxlLnRlc3QiLAogICAgICAgICJ0b3BPcmlnaW4iOiAiaHR0cHM6XC9cL21lcmNoYW50LmV4YW1wbGUudGVzdCIsCiAgICAgICAgInBheWVlTmFtZSI6ICJFeGFtcGxlIENhZlx1MDBlOSIsCiAgICAgICAgInRvdGFsIjogewogICAgICAgICAgICAiY3VycmVuY3kiOiAiVVNEIiwKICAgICAgICAgICAgInZhbHVlIjogIjEyLjMwIgogICAgICAgIH0sCiAgICAgICAgImluc3RydW1lbnQiOiB7CiAgICAgICAgICAgICJkaXNwbGF5TmFtZSI6ICJFeGFtcGxlIGNhcmQiLAogICAgICAgICAgICAiaWNvbiI6ICJkYXRhOmltYWdlXC9naWY7YmFzZTY0LFIwbEdPRGxoQVFBQkFJQUFBQUFBQVBcL1wvXC95SDVCQUVBQUFBQUxBQUFBQUFCQUFFQUFBSUJSQUE3IgogICAgICAgIH0sCiAgICAgICAgImJyb3dzZXJCb3VuZFB1YmxpY0tleSI6ICJwUUVDQXlZZ0FTRllJRDRIOW1XT21PMUg4Q1YySmxZRmRzM1dhaGpxTl94Y29OMVJfOWcydHVpUElsZ2c3cnRHUHlTLVdYQ19SQmc5bHVGUmR6aEFlbDU5d0lPckVKQ0V5RkZRMXRZIgogICAgfSwKICAgICJvdGhlcl9rZXlzX2Nhbl9iZV9hZGRlZF9oZXJlIjogIkFuIHVuZmFtaWxpYXIgc2lnbmVkIGZpZWxkIgp9",
+    "context": {
+        "origin": "https://payment.example.test",
+        "topOrigin": "https://merchant.example.test",
+        "crossOrigin": true,
+        "expiresAt": 1767268860
+    },
+    "verificationTime": "2026-01-01T12:00:00Z",
+    "credentialPublicKey": "pQECAyYgASFYIBZJB1Kfb7Zd9lHyLw3AVXMPH8X7XlJJ7jN_uKX--9EwIlggX5DX_y75d9BLV65wOaw-glNxHFCkyF2DFI1Q-Xqwssc",
+    "record": {
+        "publicKeyCredentialId": "-rh8jq_wxD29f1AWImeDixx-m89gVosxBAu_PU_SGMA",
+        "type": "public-key",
+        "transports": [
+            "internal"
+        ],
+        "attestationType": "none",
+        "trustPath": [],
+        "aaguid": "00000000-0000-0000-0000-000000000000",
+        "credentialPublicKey": "pQECAyYgASFYIBZJB1Kfb7Zd9lHyLw3AVXMPH8X7XlJJ7jN_uKX--9EwIlggX5DX_y75d9BLV65wOaw-glNxHFCkyF2DFI1Q-Xqwssc",
+        "userHandle": "8mrOLkZ83aMisf-_c2ffbMnNI8n4kozDabd7Qa1VF3yz4tUb-2djFG49Zei6mlrb0h401_lA9AdCPGlMj0Vx-w",
+        "counter": 1,
+        "rpId": "payment.example.test"
+    }
+}

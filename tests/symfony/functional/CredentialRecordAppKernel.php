@@ -19,11 +19,11 @@ final class CredentialRecordAppKernel extends AppKernel
 
     public function getCacheDir(): string
     {
-        return sys_get_temp_dir() . '/webauthn-credential-record/cache';
+        return $this->checkoutTemporaryDirectory('credential-record') . '/cache/' . $this->getEnvironment();
     }
 
     public function getLogDir(): string
     {
-        return sys_get_temp_dir() . '/webauthn-credential-record/logs';
+        return $this->checkoutTemporaryDirectory('credential-record') . '/logs';
     }
 }

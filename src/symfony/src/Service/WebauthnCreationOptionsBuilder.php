@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace Webauthn\Bundle\Service;
 
 use Cose\Algorithms;
+use function count;
 use LogicException;
+use Psr\Clock\ClockInterface;
+use function sprintf;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Serializer\SerializerInterface;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
@@ -16,6 +19,7 @@ use Webauthn\Bundle\Repository\CredentialRecordRepositoryInterface;
 use Webauthn\Bundle\Security\Guesser\UserEntityGuesser;
 use Webauthn\Bundle\Security\Storage\OptionsStorage;
 use Webauthn\CredentialRecord;
+use Webauthn\Exception\InvalidDataException;
 use Webauthn\PublicKeyCredentialCreationOptions;
 use Webauthn\PublicKeyCredentialDescriptor;
 use Webauthn\PublicKeyCredentialOptions;
@@ -33,6 +37,8 @@ use Webauthn\PublicKeyCredentialUserEntity;
  */
 final class WebauthnCreationOptionsBuilder extends AbstractWebauthnOptionsBuilder
 {
+    private const MAX_SPC_EXCLUDED_CREDENTIALS = 64;
+
     private ?AuthenticatorSelectionCriteria $authenticatorSelection = null;
 
     /**
@@ -53,8 +59,9 @@ final class WebauthnCreationOptionsBuilder extends AbstractWebauthnOptionsBuilde
         CredentialRecordRepositoryInterface $credentialRepository,
         private readonly string $rpId,
         private readonly PublicKeyCredentialUserEntity|UserEntityGuesser $userOrGuesser,
+        ?ClockInterface $clock = null,
     ) {
-        parent::__construct($storage, $serializer, $validator, $credentialRepository);
+        parent::__construct($storage, $serializer, $validator, $credentialRepository, $clock);
         $this->pubKeyCredParams = self::defaultPubKeyCredParams();
     }
 
@@ -128,10 +135,7 @@ final class WebauthnCreationOptionsBuilder extends AbstractWebauthnOptionsBuilde
     ): PublicKeyCredentialOptions {
         $userEntity ?? throw new LogicException('A user entity is required for creation options.');
 
-        $excludeCredentials = $this->hideExistingCredentials ? [] : array_values(array_map(
-            static fn (CredentialRecord $record): PublicKeyCredentialDescriptor => $record->getPublicKeyCredentialDescriptor(),
-            $this->credentialRepository->findAllForUserEntity($userEntity),
-        ));
+        $excludeCredentials = $this->excludeCredentials($userEntity);
 
         $authenticatorSelection = $this->authenticatorSelection;
         $attestation = $this->attestation;
@@ -176,6 +180,41 @@ final class WebauthnCreationOptionsBuilder extends AbstractWebauthnOptionsBuilde
             mediation: $mediation,
             attestationFormats: $this->attestationFormats,
         );
+    }
+
+    /**
+     * @return list<PublicKeyCredentialDescriptor>
+     */
+    private function excludeCredentials(PublicKeyCredentialUserEntity $userEntity): array
+    {
+        if ($this->spcContext === null) {
+            return $this->hideExistingCredentials ? [] : array_values(array_map(
+                static fn (CredentialRecord $record): PublicKeyCredentialDescriptor => $record->getPublicKeyCredentialDescriptor(),
+                $this->credentialRepository->findAllForUserEntity($userEntity),
+            ));
+        }
+
+        ! $this->hideExistingCredentials || throw new LogicException('SPC registration requires the existing credentials.');
+        $records = $this->credentialRepository->findAllForUserEntity($userEntity);
+        count($records) <= self::MAX_SPC_EXCLUDED_CREDENTIALS || throw InvalidDataException::create(null, sprintf(
+            'Chrome supports at most %d excluded credentials for SPC registration.',
+            self::MAX_SPC_EXCLUDED_CREDENTIALS,
+        ));
+        $descriptors = [];
+        foreach ($records as $record) {
+            ($record instanceof CredentialRecord
+                && $record->type === PublicKeyCredentialDescriptor::CREDENTIAL_TYPE_PUBLIC_KEY
+                && $record->publicKeyCredentialId !== '' && hash_equals($userEntity->id, $record->userHandle)
+                && ($record->rpId === null || $record->rpId === $this->rpId))
+                || throw InvalidDataException::create(null, 'Invalid SPC registration credential inventory.');
+            $descriptor = $record->getPublicKeyCredentialDescriptor();
+            ($descriptor->type === PublicKeyCredentialDescriptor::CREDENTIAL_TYPE_PUBLIC_KEY
+                && hash_equals($record->publicKeyCredentialId, $descriptor->id))
+                || throw InvalidDataException::create(null, 'Invalid SPC registration exclusion descriptor.');
+            $descriptors[] = $descriptor;
+        }
+
+        return $descriptors;
     }
 
     /**

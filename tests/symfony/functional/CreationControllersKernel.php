@@ -21,11 +21,11 @@ final class CreationControllersKernel extends AppKernel
 
     public function getCacheDir(): string
     {
-        return sys_get_temp_dir() . '/webauthn-creation-controllers/cache';
+        return $this->checkoutTemporaryDirectory('creation-controllers') . '/cache/' . $this->getEnvironment();
     }
 
     public function getLogDir(): string
     {
-        return sys_get_temp_dir() . '/webauthn-creation-controllers/logs';
+        return $this->checkoutTemporaryDirectory('creation-controllers') . '/logs';
     }
 }

@@ -31,11 +31,11 @@ final class EnterpriseAttestationAppKernel extends AppKernel
 
     public function getCacheDir(): string
     {
-        return sys_get_temp_dir() . '/webauthn-enterprise-attestation/cache';
+        return $this->checkoutTemporaryDirectory('enterprise-attestation') . '/cache/' . $this->getEnvironment();
     }
 
     public function getLogDir(): string
     {
-        return sys_get_temp_dir() . '/webauthn-enterprise-attestation/logs';
+        return $this->checkoutTemporaryDirectory('enterprise-attestation') . '/logs';
     }
 }

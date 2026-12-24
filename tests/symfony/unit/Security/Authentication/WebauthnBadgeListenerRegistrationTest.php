@@ -41,6 +41,8 @@ use Webauthn\PublicKeyCredential;
 use Webauthn\PublicKeyCredentialCreationOptions;
 use Webauthn\PublicKeyCredentialRpEntity;
 use Webauthn\PublicKeyCredentialUserEntity;
+use Webauthn\SecurePaymentConfirmation\SpcContext;
+use Webauthn\Tests\SpcCeremonyFixture;
 use Webauthn\TrustPath\EmptyTrustPath;
 
 /**
@@ -113,6 +115,20 @@ final class WebauthnBadgeListenerRegistrationTest extends TestCase
         static::assertSame(['user-entity', 'credential-record'], array_keys($saved->getArrayCopy()));
     }
 
+    #[Test]
+    public function markedOptionsCannotRegisterAnAccountThroughAnOrdinaryBadge(): void
+    {
+        $saved = new ArrayObject();
+        $badge = $this->createBadge(static function (): never {
+            static::fail('An SPC registration reached the ordinary user loader.');
+        });
+        $this->createListener($saved, SpcCeremonyFixture::context('https://localhost'))
+            ->checkPassport($this->createEvent($badge));
+
+        static::assertFalse($badge->isResolved());
+        static::assertSame([], $saved->getArrayCopy());
+    }
+
     private function createBadge(Closure $userLoader): WebauthnBadge
     {
         return new WebauthnBadge('localhost', '{}', $userLoader, self::ATTRIBUTES, true);
@@ -126,7 +142,7 @@ final class WebauthnBadgeListenerRegistrationTest extends TestCase
     /**
      * @param ArrayObject<string, object> $saved What the repositories were asked to save, in order
      */
-    private function createListener(ArrayObject $saved): WebauthnBadgeListener
+    private function createListener(ArrayObject $saved, ?SpcContext $spc = null): WebauthnBadgeListener
     {
         $userEntity = PublicKeyCredentialUserEntity::create(self::USERNAME, 'user-handle', 'Operator');
         $options = PublicKeyCredentialCreationOptions::create(
@@ -160,8 +176,9 @@ final class WebauthnBadgeListenerRegistrationTest extends TestCase
         $serializer->method('deserialize')
             ->willReturn(PublicKeyCredential::create('public-key', 'credential-id', $response));
         $optionsStorage = static::createStub(OptionsStorage::class);
+        $item = Item::create($options, $userEntity);
         $optionsStorage->method('get')
-            ->willReturn(Item::create($options, $userEntity));
+            ->willReturn($spc === null ? $item : $item->withSpc($spc));
 
         $userEntityRepository = static::createStubForIntersectionOfInterfaces([
             PublicKeyCredentialUserEntityRepositoryInterface::class,

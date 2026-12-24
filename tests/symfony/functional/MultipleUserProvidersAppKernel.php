@@ -20,11 +20,11 @@ final class MultipleUserProvidersAppKernel extends AppKernel
 
     public function getCacheDir(): string
     {
-        return sys_get_temp_dir() . '/webauthn-multiple-user-providers/cache';
+        return $this->checkoutTemporaryDirectory('multiple-user-providers') . '/cache/' . $this->getEnvironment();
     }
 
     public function getLogDir(): string
     {
-        return sys_get_temp_dir() . '/webauthn-multiple-user-providers/logs';
+        return $this->checkoutTemporaryDirectory('multiple-user-providers') . '/logs';
     }
 }

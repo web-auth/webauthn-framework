@@ -6,9 +6,9 @@ namespace Webauthn\Tests\Bundle\Unit\Service\Fixture;
 
 use RuntimeException;
 use Webauthn\Bundle\Security\Storage\Item;
-use Webauthn\Bundle\Security\Storage\OptionsStorage;
+use Webauthn\Bundle\Security\Storage\SpcOptionsStorage;
 
-final class InMemoryOptionsStorage implements OptionsStorage
+final class InMemoryOptionsStorage implements SpcOptionsStorage
 {
     private ?Item $last = null;
 

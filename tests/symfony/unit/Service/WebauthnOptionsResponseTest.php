@@ -4,13 +4,18 @@ declare(strict_types=1);
 
 namespace Webauthn\Tests\Bundle\Unit\Service;
 
+use function array_slice;
+use function in_array;
 use const JSON_THROW_ON_ERROR;
 use LogicException;
+use ParagonIE\ConstantTime\Base64UrlSafe;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\DataProviderExternal;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use Psr\Clock\ClockInterface;
 use RuntimeException;
+use Symfony\Component\Clock\MockClock;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Serializer\Serializer;
 use Symfony\Component\Uid\Uuid;
@@ -19,25 +24,34 @@ use Webauthn\AttestationStatement\AttestationStatement;
 use Webauthn\AttestationStatement\AttestationStatementSupportManager;
 use Webauthn\AttestationStatement\NoneAttestationStatementSupport;
 use Webauthn\AuthenticationExtensions\AuthenticationExtension;
+use Webauthn\AuthenticationExtensions\PaymentExtension;
 use Webauthn\AuthenticatorSelectionCriteria;
 use Webauthn\Bundle\Policy\ClientOverridePolicy;
 use Webauthn\Bundle\Policy\ClientOverrideRule;
 use Webauthn\Bundle\Repository\CredentialRecordRepositoryInterface;
 use Webauthn\Bundle\Security\Storage\OptionsStorage;
+use Webauthn\Bundle\Security\Storage\SpcOptionsStorage;
 use Webauthn\Bundle\Service\AbstractWebauthnOptionsBuilder;
 use Webauthn\Bundle\Service\WebauthnOptionsResponse;
 use Webauthn\CredentialRecord;
 use Webauthn\Denormalizer\WebauthnSerializerFactory;
+use Webauthn\Exception\AuthenticatorResponseVerificationException;
+use Webauthn\Exception\InvalidDataException;
 use Webauthn\FakeCredentialGenerator;
 use Webauthn\PublicKeyCredentialCreationOptions;
 use Webauthn\PublicKeyCredentialDescriptor;
+use Webauthn\PublicKeyCredentialParameters;
 use Webauthn\PublicKeyCredentialRequestOptions;
 use Webauthn\PublicKeyCredentialUserEntity;
+use Webauthn\SecurePaymentConfirmation\SpcContext;
+use Webauthn\SecurePaymentConfirmation\SpcPaymentInput;
 use Webauthn\Tests\Bundle\Unit\Service\Fixture\FixedUserEntityGuesser;
 use Webauthn\Tests\Bundle\Unit\Service\Fixture\InMemoryCredentialRepository;
 use Webauthn\Tests\Bundle\Unit\Service\Fixture\InMemoryOptionsStorage;
 use Webauthn\Tests\Bundle\Unit\Service\Fixture\KeyPreservingCredentialRepository;
 use Webauthn\Tests\CredentialListFixture;
+use Webauthn\Tests\SpcCeremonyFixture as SpcFixture;
+use Webauthn\Tests\SpcFixtureSet;
 use Webauthn\TrustPath\EmptyTrustPath;
 
 /**
@@ -804,10 +818,501 @@ final class WebauthnOptionsResponseTest extends TestCase
             ->withScope('');
     }
 
+    #[Test]
+    #[DataProvider('spcDeadlines')]
+    public function spcBuildersUseTheSuppliedClockBeforeStoring(bool $creation, int $seconds): void
+    {
+        $fixture = new SpcFixture();
+        $context = SpcFixture::context();
+        $clock = new MockClock('@' . ($context->expiresAt + $seconds));
+        $storage = $this->createMock(SpcOptionsStorage::class);
+        $storage->expects($seconds < 0 ? static::once() : static::never())->method('store');
+        $helper = $this->helper(storage: $storage, clock: $clock);
+        $builder = $creation
+            ? $helper->forCreation(SpcFixture::RP_ID, $fixture->registrationOptions()->user)
+                ->withAuthenticatorSelectionCriteria(self::serverCriteria())
+                ->withExtensions([PaymentExtension::register()])
+            : $helper->forRequest(SpcFixture::RP_ID)
+                ->withUserVerification('required')
+                ->withAllowCredentials([$fixture->record()->getPublicKeyCredentialDescriptor()])
+                ->withExtensions([SpcPaymentInput::fromArray(SpcFixture::terms($context))->toExtension()]);
+
+        if ($seconds >= 0) {
+            $this->expectException(AuthenticatorResponseVerificationException::class);
+            $this->expectExceptionMessage('The issued SPC ceremony has expired.');
+        }
+        $response = $builder->withScope('spc')->withSpc($context)->build($this->jsonRequest());
+        static::assertSame(200, $response->getStatusCode());
+    }
+
+    public static function spcDeadlines(): iterable
+    {
+        foreach ([
+            'creation' => true,
+            'payment' => false,
+        ] as $name => $creation) {
+            yield $name . ' before' => [$creation, -1];
+            yield $name . ' at' => [$creation, 0];
+            yield $name . ' after' => [$creation, 1];
+        }
+    }
+
+    #[Test]
+    #[DataProvider('spcInventories')]
+    public function spcCreationKeepsTheCompleteInventoryAsAJsonArray(int $count, ?bool $hide): void
+    {
+        $fixture = new SpcFixture(handle: "account\0\xff");
+        $account = $fixture->registrationOptions()->user;
+        $context = SpcFixture::context();
+        $records = [];
+        $expected = [];
+        foreach (array_slice(["first\0\xff", "second\xff\0"], 0, $count) as $index => $id) {
+            $record = (new SpcFixture($id, $account->id))->record();
+            $record->rpId = $index === 0 ? null : SpcFixture::RP_ID;
+            $records['source_' . $index] = $record;
+            $expected[] = $id;
+        }
+        $repository = $this->createMock(CredentialRecordRepositoryInterface::class);
+        $repository->expects(static::once())->method('findAllForUserEntity')->with($account)->willReturn($records);
+        $storage = new InMemoryOptionsStorage();
+        $builder = $this->helper(storage: $storage, clock: new MockClock(SpcFixture::CLOCK))
+            ->forCreation(SpcFixture::RP_ID, $account);
+        $spc = $builder->withSpc($context)->withScope('spc-enrollment')->withCredentialRepository($repository)
+            ->withAuthenticatorSelectionCriteria(self::serverCriteria())
+            ->withAttestation('direct')->withMediation('conditional')
+            ->withExtensions($count === 0 ? [PaymentExtension::register()] : [PaymentExtension::register([
+                PublicKeyCredentialParameters::createPk(-7),
+            ])]);
+        if ($hide !== null) {
+            $spc = $spc->withHideExistingCredentials($hide);
+        }
+
+        $json = json_decode((string) $spc->build($this->jsonRequest())->getContent(), flags: JSON_THROW_ON_ERROR);
+        $item = $storage->last();
+        static::assertSame($context, $item->getSpcContext());
+        static::assertSame('spc-enrollment', $item->getScope());
+        static::assertSame('conditional', self::storedCreationOptions($storage)->mediation);
+        static::assertObjectNotHasProperty('mediation', $json);
+        static::assertSame('direct', $json->attestation);
+        static::assertTrue($json->extensions->payment->isPayment);
+        if ($count === 0) {
+            static::assertObjectNotHasProperty('browserBoundPubKeyCredParams', $json->extensions->payment);
+        } else {
+            static::assertSame(-7, $json->extensions->payment->browserBoundPubKeyCredParams[0]->alg);
+        }
+        static::assertIsArray($json->excludeCredentials);
+        static::assertSame($expected, array_column(self::storedCreationOptions($storage)->excludeCredentials, 'id'));
+        static::assertSame(array_fill(0, $count, 'public-key'), array_column($json->excludeCredentials, 'type'));
+        static::assertSame($expected, array_map(Base64UrlSafe::decodeNoPadding(...), array_column($json->excludeCredentials, 'id')));
+
+        $builder->withHideExistingCredentials()->build($this->jsonRequest());
+        static::assertNull($storage->last()->getSpcContext());
+        static::assertSame([], self::storedCreationOptions($storage)->excludeCredentials);
+    }
+
+    public static function spcInventories(): iterable
+    {
+        yield 'empty dedicated RP' => [0, null];
+        yield 'one scoped legacy record' => [1, false];
+        yield 'mixed account inventory' => [2, null];
+    }
+
+    #[Test]
+    #[DataProvider('creationExclusionLimits')]
+    public function appliesTheChromeExclusionLimitOnlyToSpcCreation(int $count, bool $spc, bool $accept): void
+    {
+        $fixture = new SpcFixture();
+        $account = $fixture->registrationOptions()->user;
+        $record = $fixture->record();
+        $records = array_map(static function (int $index) use ($record): CredentialRecord {
+            $copy = clone $record;
+            $copy->publicKeyCredentialId = pack('n', $index);
+
+            return $copy;
+        }, range(1, $count));
+        $repository = $this->createMock(CredentialRecordRepositoryInterface::class);
+        $repository->expects(static::once())->method('findAllForUserEntity')->with($account)->willReturn($records);
+        $storage = $this->createMock(SpcOptionsStorage::class);
+        $storage->expects($accept ? static::once() : static::never())->method('store');
+        $builder = $this->helper(storage: $storage, repository: $repository, clock: new MockClock(SpcFixture::CLOCK))
+            ->forCreation(SpcFixture::RP_ID, $account);
+        if ($spc) {
+            $builder = $builder->withSpc(SpcFixture::context())->withScope('spc-enrollment')
+                ->withAuthenticatorSelectionCriteria(self::serverCriteria())->withExtensions([PaymentExtension::register()]);
+        }
+        if (! $accept) {
+            $this->expectException(InvalidDataException::class);
+            $this->expectExceptionMessage('Chrome supports at most 64 excluded credentials for SPC registration.');
+        }
+
+        $response = $builder->build($this->jsonRequest());
+        $json = json_decode((string) $response->getContent(), flags: JSON_THROW_ON_ERROR);
+        static::assertSame(
+            array_column($records, 'publicKeyCredentialId'),
+            array_map(Base64UrlSafe::decodeNoPadding(...), array_column($json->excludeCredentials, 'id')),
+        );
+    }
+
+    public static function creationExclusionLimits(): iterable
+    {
+        yield 'SPC at the limit' => [64, true, true];
+        yield 'SPC over the limit' => [65, true, false];
+        yield 'ordinary WebAuthn over the SPC limit' => [65, false, true];
+    }
+
+    #[Test]
+    #[DataProvider('invalidSpcInventories')]
+    public function spcCreationRefusesInvalidOrIncompleteInventory(string $failure): void
+    {
+        $fixture = new SpcFixture();
+        $storage = $this->createMock(SpcOptionsStorage::class);
+        $storage->expects(static::never())->method('store');
+        $repository = $this->createMock(CredentialRecordRepositoryInterface::class);
+        if ($failure === 'repository failure') {
+            $repository->expects(static::once())->method('findAllForUserEntity')->willThrowException(new RuntimeException('Partial inventory'));
+            $this->expectException(RuntimeException::class);
+        } else {
+            $record = $failure === 'descriptor differs'
+                ? new class($fixture->credentialId, $fixture->handle) extends CredentialRecord {
+                    public function __construct(
+                        string $id,
+                        string $handle
+                    ) {
+                        parent::__construct(
+                            $id,
+                            PublicKeyCredentialDescriptor::CREDENTIAL_TYPE_PUBLIC_KEY,
+                            [],
+                            'none',
+                            EmptyTrustPath::create(),
+                            Uuid::v4(),
+                            'key',
+                            $handle,
+                            0,
+                        );
+                    }
+
+                    public function getPublicKeyCredentialDescriptor(): PublicKeyCredentialDescriptor
+                    {
+                        return PublicKeyCredentialDescriptor::create(PublicKeyCredentialDescriptor::CREDENTIAL_TYPE_PUBLIC_KEY, 'different');
+                    }
+                }
+            : $fixture->record();
+            match ($failure) {
+                'different RP' => $record->rpId = 'other.example.test',
+                'different user' => [$record->rpId, $record->userHandle] = [null, "wrong\0\xff"],
+                'wrong type' => $record->type = 'other',
+                'empty ID' => $record->publicKeyCredentialId = '',
+                default => null,
+            };
+            $repository->expects(static::once())->method('findAllForUserEntity')->willReturn([
+                $fixture->record(),
+                $failure === 'not a record' ? null : $record,
+            ]);
+            $this->expectException(InvalidDataException::class);
+        }
+
+        $this->helper(storage: $storage, repository: $repository, clock: new MockClock(SpcFixture::CLOCK))
+            ->forCreation(SpcFixture::RP_ID, $fixture->registrationOptions()->user)
+            ->withSpc(SpcFixture::context())->withScope('spc-enrollment')
+            ->withAuthenticatorSelectionCriteria(self::serverCriteria())->withExtensions([PaymentExtension::register()])
+            ->build($this->jsonRequest());
+    }
+
+    public static function invalidSpcInventories(): iterable
+    {
+        foreach (['repository failure', 'not a record', 'different RP', 'different user', 'wrong type', 'empty ID', 'descriptor differs'] as $case) {
+            yield $case => [$case];
+        }
+    }
+
+    #[Test]
+    #[DataProvider('spcHidingOrders')]
+    public function spcCreationRejectsHidingInEitherSetterOrder(bool $markFirst): void
+    {
+        $storage = $this->createMock(SpcOptionsStorage::class);
+        $storage->expects(static::never())->method('store');
+        $repository = $this->createMock(CredentialRecordRepositoryInterface::class);
+        $repository->expects(static::never())->method('findAllForUserEntity');
+        $issuer = $this->helper(storage: $storage, repository: $repository, clock: new MockClock(SpcFixture::CLOCK));
+        $builder = $issuer->forCreation(SpcFixture::RP_ID, PublicKeyCredentialUserEntity::create('user', 'opaque', 'User'))
+            ->withScope('spc-enrollment');
+        $context = SpcFixture::context();
+        $configured = $markFirst
+            ? $builder->withSpc($context)->withHideExistingCredentials()
+            : $builder->withHideExistingCredentials()->withSpc($context);
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('SPC registration requires the existing credentials.');
+        $configured->build($this->jsonRequest());
+    }
+
+    public static function spcHidingOrders(): iterable
+    {
+        yield 'mark then hide' => [true];
+        yield 'hide then mark' => [false];
+    }
+
+    #[Test]
+    public function spcPaymentUsesTheExactOptionsInTheSharedAssertionFixture(): void
+    {
+        ['payload' => $fixture] = (new SpcFixtureSet())->case('payment-assertion');
+        $expected = $fixture->options;
+        $context = new SpcContext(...(array) $fixture->context);
+        $terms = json_decode(json_encode($expected->extensions->payment, JSON_THROW_ON_ERROR), true, flags: JSON_THROW_ON_ERROR);
+        $repository = $this->createMock(CredentialRecordRepositoryInterface::class);
+        $repository->expects(static::never())->method('findAllForUserEntity');
+        $generator = $this->createMock(FakeCredentialGenerator::class);
+        $generator->expects(static::never())->method('generate');
+        $storage = new InMemoryOptionsStorage();
+        $helper = $this->helper(storage: $storage, repository: $repository, fakeCredentialGenerator: $generator, clock: new MockClock($fixture->verificationTime));
+        $response = $helper->forRequest($expected->rpId)->withScope('spc-payment')->withSpc($context)
+            ->withUser(PublicKeyCredentialUserEntity::create('user', 'opaque', 'User'))
+            ->withUserVerification($expected->userVerification)
+            ->withAllowCredentials(array_map(
+                static fn (object $descriptor): PublicKeyCredentialDescriptor => PublicKeyCredentialDescriptor::create(
+                    $descriptor->type,
+                    Base64UrlSafe::decodeNoPadding($descriptor->id),
+                    $descriptor->transports ?? [],
+                ),
+                $expected->allowCredentials,
+            ))
+            ->withExtensions([SpcPaymentInput::fromArray($terms)->toExtension()])
+            ->build($this->jsonRequest('{"username":"ignored","userVerification":"discouraged"}'));
+
+        $json = json_decode((string) $response->getContent(), flags: JSON_THROW_ON_ERROR);
+        static::assertObjectNotHasProperty('spcContext', $json);
+        static::assertObjectNotHasProperty('scope', $json);
+        static::assertSame($context, $storage->last()->getSpcContext());
+        static::assertSame($storage->last()->getPublicKeyCredentialOptions()->challenge, Base64UrlSafe::decodeNoPadding($json->challenge));
+        static::assertNotSame($expected->challenge, $json->challenge);
+
+        $comparison = clone $json;
+        $comparison->challenge = $expected->challenge;
+        static::assertJsonStringEqualsJsonString(
+            json_encode($expected, JSON_THROW_ON_ERROR),
+            json_encode($comparison, JSON_THROW_ON_ERROR),
+        );
+
+        $payment = $comparison->extensions->payment;
+        $expectedPaymentRequest = json_decode(json_encode($fixture->expectedPaymentRequest, JSON_THROW_ON_ERROR), true, flags: JSON_THROW_ON_ERROR);
+        static::assertSame($expectedPaymentRequest, [
+            'methodData' => [[
+                'supportedMethods' => 'secure-payment-confirmation',
+                'data' => [
+                    'rpId' => $comparison->rpId,
+                    'challenge' => bin2hex(Base64UrlSafe::decodeNoPadding($comparison->challenge)),
+                    'credentialIds' => array_map(
+                        static fn (object $descriptor): string => bin2hex(Base64UrlSafe::decodeNoPadding($descriptor->id)),
+                        $comparison->allowCredentials,
+                    ),
+                    'payeeName' => $payment->payeeName,
+                    'instrument' => (array) $payment->instrument,
+                ],
+            ]],
+            'details' => [
+                'total' => [
+                    'label' => 'Total',
+                    'amount' => (array) $payment->total,
+                ],
+            ],
+        ]);
+    }
+
+    #[Test]
+    #[DataProvider('invalidSpcPayments')]
+    public function spcPaymentRejectsInvalidIssuanceBeforeStorage(string $case): void
+    {
+        $fixture = new SpcFixture();
+        $context = SpcFixture::context();
+        $storage = $this->createMock(SpcOptionsStorage::class);
+        $storage->expects(static::never())->method('store');
+        $terms = match ($case) {
+            'wrong RP' => array_replace(SpcFixture::terms($context), [
+                'rpId' => 'other.example.test',
+            ]),
+            'wrong top origin' => array_replace(SpcFixture::terms($context), [
+                'topOrigin' => SpcFixture::MERCHANT,
+            ]),
+            default => SpcFixture::terms($context),
+        };
+        $builder = $this->helper(storage: $storage, clock: new MockClock(SpcFixture::CLOCK))->forRequest(SpcFixture::RP_ID)
+            ->withSpc($context)->withUserVerification($case === 'missing UV' ? null : 'required')
+            ->withExtensions($case === 'missing extension' ? [] : [SpcPaymentInput::fromArray($terms)->toExtension()]);
+        if ($case !== 'default scope') {
+            $builder = $builder->withScope('spc-payment');
+        }
+        if ($case !== 'implicit list') {
+            $builder = $builder->withAllowCredentials($case === 'empty list' ? [] : [$fixture->record()->getPublicKeyCredentialDescriptor()]);
+        }
+        if ($case === 'client overrides') {
+            $builder = $builder->withClientOverrides(new ClientOverridePolicy([]));
+        }
+
+        $this->expectException(in_array($case, ['default scope', 'implicit list', 'client overrides'], true)
+            ? LogicException::class
+            : AuthenticatorResponseVerificationException::class);
+        $builder->build($this->jsonRequest());
+    }
+
+    #[Test]
+    #[DataProvider('spcCeremonies')]
+    public function spcIssuanceRequiresAStoreThatPreservesTheSpcItem(bool $registration): void
+    {
+        $storage = $this->createMock(OptionsStorage::class);
+        $storage->expects(static::never())->method('store');
+        $helper = $this->helper(storage: $storage, clock: new MockClock(SpcFixture::CLOCK));
+        $fixture = new SpcFixture();
+        $builder = $registration
+            ? $helper->forCreation(SpcFixture::RP_ID, $fixture->registrationOptions()->user)
+            : $helper->forRequest(SpcFixture::RP_ID);
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('SPC requires an SPC-compatible options store.');
+        $builder->withScope('spc')->withSpc(SpcFixture::context())->build($this->jsonRequest());
+    }
+
+    #[Test]
+    public function spcIssuanceRejectsUnknownPaymentFieldsBeforeStorage(): void
+    {
+        $fixture = new SpcFixture();
+        $context = SpcFixture::context();
+        $terms = SpcFixture::terms($context) + [
+            'isPayment' => true,
+            'payeeOrigin' => SpcFixture::MERCHANT,
+            'payee_name' => 'Example payee',
+        ];
+        unset($terms['payeeName']);
+        $storage = $this->createMock(SpcOptionsStorage::class);
+        $storage->expects(static::never())->method('store');
+
+        $this->expectException(InvalidDataException::class);
+        $this->expectExceptionMessage('Unknown field in SPC payment input.');
+        $this->helper(storage: $storage, clock: new MockClock(SpcFixture::CLOCK))->forRequest(SpcFixture::RP_ID)
+            ->withScope('spc-payment')->withSpc($context)->withUserVerification('required')
+            ->withAllowCredentials([$fixture->record()->getPublicKeyCredentialDescriptor()])
+            ->withExtensions([AuthenticationExtension::create('payment', $terms)])->build($this->jsonRequest());
+    }
+
+    public static function invalidSpcPayments(): iterable
+    {
+        foreach (['default scope', 'implicit list', 'client overrides', 'empty list', 'missing UV', 'missing extension', 'wrong RP', 'wrong top origin'] as $case) {
+            yield $case => [$case];
+        }
+    }
+
+    #[Test]
+    #[DataProvider('invalidSpcRegistrations')]
+    public function spcCreationRejectsInvalidIssuedOptions(string $case): void
+    {
+        $fixture = new SpcFixture();
+        $storage = $this->createMock(SpcOptionsStorage::class);
+        $storage->expects(static::never())->method('store');
+        $context = $case === 'cross-origin conditional'
+            ? SpcFixture::context(top: SpcFixture::MERCHANT, cross: true)
+            : SpcFixture::context();
+        $builder = $this->helper(storage: $storage, clock: new MockClock(SpcFixture::CLOCK))
+            ->forCreation(SpcFixture::RP_ID, $fixture->registrationOptions()->user)
+            ->withSpc($context)->withScope('spc-enrollment')->withAuthenticatorSelectionCriteria(self::serverCriteria())
+            ->withExtensions([PaymentExtension::register()]);
+        $builder = match ($case) {
+            'no payment extension' => $builder->withExtensions([]),
+            'AppID exclusion' => $builder->withExtensions([PaymentExtension::register(), AuthenticationExtension::create('appidExclude', 'https://legacy.example.test')]),
+            'UV preferred' => $builder->withAuthenticatorSelectionCriteria(AuthenticatorSelectionCriteria::create('platform', 'preferred', 'preferred')),
+            'short challenge' => $builder->withChallengeLength(15),
+            'long timeout' => $builder->withTimeout(3600001),
+            'cross-origin conditional' => $builder->withMediation('conditional'),
+        };
+
+        $this->expectException(AuthenticatorResponseVerificationException::class);
+        $builder->build($this->jsonRequest());
+    }
+
+    public static function invalidSpcRegistrations(): iterable
+    {
+        foreach (['no payment extension', 'AppID exclusion', 'UV preferred', 'short challenge', 'long timeout', 'cross-origin conditional'] as $case) {
+            yield $case => [$case];
+        }
+    }
+
+    #[Test]
+    #[DataProvider('spcCeremonies')]
+    public function spcIssuanceRejectsAnUppercaseRpId(bool $registration): void
+    {
+        $fixture = new SpcFixture();
+        $context = SpcFixture::context();
+        $rpId = strtoupper(SpcFixture::RP_ID);
+        $storage = $this->createMock(SpcOptionsStorage::class);
+        $storage->expects(static::never())->method('store');
+        $helper = $this->helper(storage: $storage, clock: new MockClock(SpcFixture::CLOCK));
+        $builder = $registration
+            ? $helper->forCreation($rpId, $fixture->registrationOptions()->user)
+                ->withAuthenticatorSelectionCriteria(self::serverCriteria())->withExtensions([PaymentExtension::register()])
+            : $helper->forRequest($rpId)->withUserVerification('required')
+                ->withAllowCredentials([$fixture->record()->getPublicKeyCredentialDescriptor()])
+                ->withExtensions([AuthenticationExtension::create('payment', array_replace(SpcFixture::terms($context), [
+                    'isPayment' => true,
+                    'rpId' => $rpId,
+                ]))]);
+
+        $this->expectException(InvalidDataException::class);
+        $this->expectExceptionMessage('The SPC RP ID must be a lowercase domain.');
+        $builder->withSpc($context)->withScope('spc')->build($this->jsonRequest());
+    }
+
+    public static function spcCeremonies(): iterable
+    {
+        yield 'registration' => [true];
+        yield 'payment' => [false];
+    }
+
+    #[Test]
+    public function spcIssuanceRechecksTheDeadlineAfterTheInventoryLookup(): void
+    {
+        $fixture = new SpcFixture();
+        $context = SpcFixture::context();
+        $clock = new MockClock('@' . ($context->expiresAt - 1));
+        $storage = $this->createMock(SpcOptionsStorage::class);
+        $storage->expects(static::never())->method('store');
+        $repository = $this->createMock(CredentialRecordRepositoryInterface::class);
+        $repository->expects(static::once())->method('findAllForUserEntity')->willReturnCallback(static function () use ($clock): array {
+            $clock->sleep(1);
+
+            return [];
+        });
+
+        $this->expectException(AuthenticatorResponseVerificationException::class);
+        $this->expectExceptionMessage('The issued SPC ceremony has expired.');
+        $this->helper(storage: $storage, repository: $repository, clock: $clock)->forCreation(SpcFixture::RP_ID, $fixture->registrationOptions()->user)
+            ->withScope('spc-enrollment')->withSpc($context)->withAuthenticatorSelectionCriteria(self::serverCriteria())
+            ->withExtensions([PaymentExtension::register()])->build($this->jsonRequest());
+    }
+
+    #[Test]
+    public function spcNormalizesPaymentTermsOnACopyOfTheExtensionContainer(): void
+    {
+        $context = SpcFixture::context();
+        $fixture = new SpcFixture();
+        $terms = SpcFixture::terms($context) + [
+            'isPayment' => true,
+        ];
+        $terms['total']['currency'] = 'usd';
+        $storage = new InMemoryOptionsStorage();
+        $base = $this->helper(storage: $storage, clock: new MockClock(SpcFixture::CLOCK))->forRequest(SpcFixture::RP_ID)
+            ->withUserVerification('required')->withExtensions([AuthenticationExtension::create('payment', $terms)])
+            ->withAllowCredentials([$fixture->record()->getPublicKeyCredentialDescriptor()]);
+
+        $base->withSpc($context)->withScope('spc-payment')->build($this->jsonRequest());
+        static::assertSame('USD', $storage->last()->getPublicKeyCredentialOptions()->extensions->get('payment')->value['total']['currency']);
+        $base->build($this->jsonRequest());
+        static::assertNull($storage->last()->getSpcContext());
+        static::assertSame('usd', $storage->last()->getPublicKeyCredentialOptions()->extensions->get('payment')->value['total']['currency']);
+    }
+
     private function helper(
         ?OptionsStorage $storage = null,
         ?CredentialRecordRepositoryInterface $repository = null,
         ?FakeCredentialGenerator $fakeCredentialGenerator = null,
+        ?ClockInterface $clock = null,
     ): WebauthnOptionsResponse {
         return new WebauthnOptionsResponse(
             $storage ?? new InMemoryOptionsStorage(),
@@ -815,6 +1320,7 @@ final class WebauthnOptionsResponseTest extends TestCase
             Validation::createValidator(),
             $repository ?? new InMemoryCredentialRepository(),
             $fakeCredentialGenerator,
+            $clock,
         );
     }
 
