@@ -501,6 +501,21 @@ final class BrowserBoundSignatureTest extends AbstractTestCase
         static::assertSame(1, $credentialRecord->counter);
     }
 
+    /**
+     * A browser without Secure Payment Confirmation ignores the `payment` extension and returns a plain assertion: the
+     * user confirmed no transaction, its client data has the type "webauthn.get" and no payment data (SPC §9.1).
+     */
+    #[Test]
+    public function aPlainAssertionForPaymentOptionsIsRejected(): void
+    {
+        $credential = $this->payment(false, null, false, null, [], false);
+
+        $this->expectException(AuthenticatorResponseVerificationException::class);
+        $this->expectExceptionMessage('The client data type is not "payment.get".');
+
+        $this->checkPayment($credential);
+    }
+
     private function register(
         bool $withPublicKey,
         bool $withSignature,
