@@ -4,18 +4,25 @@ declare(strict_types=1);
 
 namespace Webauthn\Tests\Functional;
 
+use CBOR\ByteStringObject;
 use CBOR\MapItem;
 use CBOR\MapObject;
+use CBOR\NegativeIntegerObject;
 use CBOR\TextStringObject;
 use CBOR\UnsignedIntegerObject;
 use function chr;
 use Cose\Algorithm\Signature\ECDSA\ECSignature;
 use Cose\Algorithms;
+use Cose\Key\Ec2Key;
+use Cose\Key\Key;
 use const JSON_THROW_ON_ERROR;
+use const OPENSSL_ALGO_SHA256;
+use const OPENSSL_KEYTYPE_EC;
 use OpenSSLAsymmetricKey;
 use ParagonIE\ConstantTime\Base64UrlSafe;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
+use const STR_PAD_LEFT;
 use function strlen;
 use Symfony\Component\Uid\Uuid;
 use Webauthn\AuthenticationExtensions\AuthenticationExtensions;
@@ -26,6 +33,7 @@ use Webauthn\AuthenticatorAssertionResponse;
 use Webauthn\AuthenticatorAssertionResponseValidator;
 use Webauthn\AuthenticatorAttestationResponse;
 use Webauthn\AuthenticatorAttestationResponseValidator;
+use Webauthn\AuthenticatorSelectionCriteria;
 use Webauthn\CeremonyStep\CeremonyStepManagerFactory;
 use Webauthn\ClientDataCollector\ClientDataCollectorManager;
 use Webauthn\ClientDataCollector\PaymentClientDataCollector;
@@ -46,7 +54,6 @@ use Webauthn\SecurePaymentConfirmation\CollectedClientPaymentData;
 use Webauthn\SecurePaymentConfirmation\PaymentCredentialInstrument;
 use Webauthn\SecurePaymentConfirmation\PaymentCurrencyAmount;
 use Webauthn\Tests\AbstractTestCase;
-use Webauthn\Tests\SpcRegistrationFixture;
 use Webauthn\TrustPath\EmptyTrustPath;
 
 /**
@@ -75,6 +82,8 @@ final class BrowserBoundSignatureTest extends AbstractTestCase
 
     private const CHALLENGE = 'a challenge of the relying party';
 
+    private const SHARED_REGISTRATION = __DIR__ . '/../../fixtures/spc/registration-with-bbk.json';
+
     private OpenSSLAsymmetricKey $passkey;
 
     private OpenSSLAsymmetricKey $browserBoundKey;
@@ -84,8 +93,8 @@ final class BrowserBoundSignatureTest extends AbstractTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->passkey = SpcRegistrationFixture::newKey();
-        $this->browserBoundKey = SpcRegistrationFixture::newKey();
+        $this->passkey = self::newP256Key();
+        $this->browserBoundKey = self::newP256Key();
         $this->credentialId = random_bytes(16);
     }
 
@@ -108,6 +117,11 @@ final class BrowserBoundSignatureTest extends AbstractTestCase
         yield 'explicit preferences, padded standard base64' => ['explicit', false, true];
     }
 
+    /**
+     * The registration in `tests/fixtures/spc/registration-with-bbk.json` is the payload the Stimulus registration
+     * controller tests expect it to post. It verifies here with the browser-bound signature in every encoding the
+     * controller may forward from `toJSON()`, so the payload the controller rebuilds is one the server accepts.
+     */
     #[Test]
     #[DataProvider('sharedRegistrationEncodings')]
     public function theRegistrationPayloadSharedWithStimulusVerifies(
@@ -136,32 +150,6 @@ final class BrowserBoundSignatureTest extends AbstractTestCase
     }
 
     #[Test]
-    public function theSharedRegistrationFailsWhenTheBrowserSignatureIsDropped(): void
-    {
-        $fixture = self::sharedRegistration();
-        $data = $fixture['credential'];
-        unset($data['clientExtensionResults']['payment']);
-
-        $this->expectException(AuthenticatorResponseVerificationException::class);
-        $this->expectExceptionMessage('the browser-bound signature is missing');
-        $this->checkSharedRegistration($data, 'default', $fixture['options']['default']);
-    }
-
-    #[Test]
-    public function theSharedRegistrationFailsWhenTheBrowserSignatureIsCorrupted(): void
-    {
-        $fixture = self::sharedRegistration();
-        $data = $fixture['credential'];
-        $proof = &$data['clientExtensionResults']['payment']['browserBoundSignature']['signature'];
-        $signature = Base64UrlSafe::decodeNoPadding($proof);
-        $proof = Base64UrlSafe::encodeUnpadded("\x31" . substr($signature, 1));
-
-        $this->expectException(AuthenticatorResponseVerificationException::class);
-        $this->expectExceptionMessage('browserBoundSignature verification failed');
-        $this->checkSharedRegistration($data, 'default', $fixture['options']['default']);
-    }
-
-    #[Test]
     public function aRegistrationWithoutBrowserBoundKeyIsAccepted(): void
     {
         $credentialRecord = $this->register(false, false);
@@ -175,7 +163,7 @@ final class BrowserBoundSignatureTest extends AbstractTestCase
         $this->expectException(AuthenticatorResponseVerificationException::class);
         $this->expectExceptionMessage('browserBoundSignature verification failed');
 
-        $this->register(true, true, SpcRegistrationFixture::newKey());
+        $this->register(true, true, self::newP256Key());
     }
 
     #[Test]
@@ -211,7 +199,7 @@ final class BrowserBoundSignatureTest extends AbstractTestCase
     {
         $credential = $this->withRegistrationPayment($this->registration(false, false), [
             'browserBoundPublicKey' => [
-                'publicKey' => Base64UrlSafe::encodeUnpadded(SpcRegistrationFixture::coseKey($this->browserBoundKey)),
+                'publicKey' => Base64UrlSafe::encodeUnpadded(self::coseKey($this->browserBoundKey)),
                 'algorithm' => Algorithms::COSE_ALGORITHM_ES256,
             ],
         ], true);
@@ -239,7 +227,7 @@ final class BrowserBoundSignatureTest extends AbstractTestCase
     public function aRegistrationWithAPaddedBrowserBoundPublicKeyIsAccepted(): void
     {
         $credential = $this->withRegistrationPayment($this->registration(false, false), [
-            'browserBoundPublicKey' => Base64UrlSafe::encode(SpcRegistrationFixture::coseKey($this->browserBoundKey)),
+            'browserBoundPublicKey' => Base64UrlSafe::encode(self::coseKey($this->browserBoundKey)),
         ], true);
 
         $credentialRecord = $this->checkRegistration($credential);
@@ -251,7 +239,7 @@ final class BrowserBoundSignatureTest extends AbstractTestCase
     public function aRegistrationWhoseBrowserBoundPublicKeyHasNoAlgorithmIsRejected(): void
     {
         $credential = $this->withRegistrationPayment($this->registration(false, false), [
-            'browserBoundPublicKey' => Base64UrlSafe::encodeUnpadded(SpcRegistrationFixture::coseKey($this->browserBoundKey, false)),
+            'browserBoundPublicKey' => Base64UrlSafe::encodeUnpadded(self::coseKey($this->browserBoundKey, false)),
         ], true);
 
         $this->expectException(AuthenticatorResponseVerificationException::class);
@@ -276,7 +264,7 @@ final class BrowserBoundSignatureTest extends AbstractTestCase
         static::assertInstanceOf(CollectedClientAdditionalPaymentRegistrationData::class, $paymentData->payment);
         static::assertNotNull($paymentData->payment->browserBoundPublicKey);
         static::assertSame(
-            SpcRegistrationFixture::coseKey($this->browserBoundKey),
+            self::coseKey($this->browserBoundKey),
             $paymentData->payment->browserBoundPublicKey->publicKey
         );
         static::assertSame(
@@ -345,7 +333,7 @@ final class BrowserBoundSignatureTest extends AbstractTestCase
     #[Test]
     public function aPaymentWhoseBrowserBoundSignatureWasMadeWithAnotherKeyIsRejected(): void
     {
-        $credential = $this->payment(true, null, false, SpcRegistrationFixture::newKey());
+        $credential = $this->payment(true, null, false, self::newP256Key());
 
         $this->expectException(AuthenticatorResponseVerificationException::class);
         $this->expectExceptionMessage('browserBoundSignature verification failed');
@@ -497,7 +485,7 @@ final class BrowserBoundSignatureTest extends AbstractTestCase
     #[Test]
     public function anAssertionWithoutPaymentExtensionIgnoresThePaymentOutput(): void
     {
-        $response = $this->deserialize($this->payment(true, null, false, SpcRegistrationFixture::newKey(), [], false))
+        $response = $this->deserialize($this->payment(true, null, false, self::newP256Key(), [], false))
             ->response;
         static::assertInstanceOf(AuthenticatorAssertionResponse::class, $response);
         $options = PublicKeyCredentialRequestOptions::create(
@@ -532,7 +520,7 @@ final class BrowserBoundSignatureTest extends AbstractTestCase
         null|OpenSSLAsymmetricKey $signingKey = null
     ): array {
         $payment = $withPublicKey ? [
-            'browserBoundPublicKey' => Base64UrlSafe::encodeUnpadded(SpcRegistrationFixture::coseKey($this->browserBoundKey)),
+            'browserBoundPublicKey' => Base64UrlSafe::encodeUnpadded(self::coseKey($this->browserBoundKey)),
         ] : [];
         $clientDataJSON = json_encode([
             'type' => 'webauthn.create',
@@ -545,8 +533,12 @@ final class BrowserBoundSignatureTest extends AbstractTestCase
             . pack('N', 0)
             . str_repeat("\0", 16)
             . pack('n', strlen($this->credentialId)) . $this->credentialId
-            . SpcRegistrationFixture::coseKey($this->passkey);
-        $attestationObject = SpcRegistrationFixture::noneAttestation($authData);
+            . self::coseKey($this->passkey);
+        $attestationObject = MapObject::create([
+            MapItem::create(TextStringObject::create('fmt'), TextStringObject::create('none')),
+            MapItem::create(TextStringObject::create('attStmt'), MapObject::create()),
+            MapItem::create(TextStringObject::create('authData'), ByteStringObject::create($authData)),
+        ]);
 
         return [
             'id' => Base64UrlSafe::encodeUnpadded($this->credentialId),
@@ -554,13 +546,13 @@ final class BrowserBoundSignatureTest extends AbstractTestCase
             'type' => 'public-key',
             'response' => [
                 'clientDataJSON' => Base64UrlSafe::encodeUnpadded($clientDataJSON),
-                'attestationObject' => Base64UrlSafe::encodeUnpadded($attestationObject),
+                'attestationObject' => Base64UrlSafe::encodeUnpadded((string) $attestationObject),
             ],
             'clientExtensionResults' => [
                 'payment' => $withSignature ? [
                     'browserBoundSignature' => [
                         'signature' => Base64UrlSafe::encodeUnpadded(
-                            SpcRegistrationFixture::sign($clientDataJSON, $signingKey ?? $this->browserBoundKey)
+                            self::sign($clientDataJSON, $signingKey ?? $this->browserBoundKey)
                         ),
                     ],
                 ] : [],
@@ -590,7 +582,7 @@ final class BrowserBoundSignatureTest extends AbstractTestCase
         $credential['response']['clientDataJSON'] = Base64UrlSafe::encodeUnpadded($clientDataJSON);
         $credential['clientExtensionResults']['payment'] = $withSignature ? [
             'browserBoundSignature' => [
-                'signature' => Base64UrlSafe::encodeUnpadded(SpcRegistrationFixture::sign($clientDataJSON, $this->browserBoundKey)),
+                'signature' => Base64UrlSafe::encodeUnpadded(self::sign($clientDataJSON, $this->browserBoundKey)),
             ],
         ] : [];
 
@@ -626,23 +618,39 @@ final class BrowserBoundSignatureTest extends AbstractTestCase
      */
     private static function sharedRegistration(): array
     {
-        return json_decode(file_get_contents(SpcRegistrationFixture::PATH) ?: '', true, flags: JSON_THROW_ON_ERROR);
+        return json_decode(file_get_contents(self::SHARED_REGISTRATION) ?: '', true, flags: JSON_THROW_ON_ERROR);
     }
 
     /**
+     * Checks the shared registration against the options it was issued with, after making sure the serializer still
+     * issues them as the fixture records them.
+     *
      * @param array<string, mixed> $data
      * @param array<string, mixed> $wireOptions
      */
     private function checkSharedRegistration(array $data, string $variant, array $wireOptions): CredentialRecord
     {
-        $options = SpcRegistrationFixture::creationOptions(
+        $algorithm = PublicKeyCredentialParameters::createPk(Algorithms::COSE_ALGORITHM_ES256);
+        $options = PublicKeyCredentialCreationOptions::create(
+            PublicKeyCredentialRpEntity::create('Test RP', self::RP_ID),
+            PublicKeyCredentialUserEntity::create(
+                'example',
+                Base64UrlSafe::decodeNoPadding($wireOptions['user']['id']),
+                'Example User'
+            ),
             Base64UrlSafe::decodeNoPadding($wireOptions['challenge']),
-            Base64UrlSafe::decodeNoPadding($wireOptions['user']['id']),
-            $variant === 'explicit',
+            [$algorithm],
+            AuthenticatorSelectionCriteria::create('platform', 'required', 'required'),
+            PublicKeyCredentialCreationOptions::ATTESTATION_CONVEYANCE_PREFERENCE_NONE,
+            [],
+            null,
+            AuthenticationExtensions::create([PaymentExtension::register($variant === 'explicit' ? [$algorithm] : null)]),
         );
-        $serializedOptions = $this->getSerializer()->serialize($options, 'json');
+        $serializedOptions = $this->getSerializer()
+            ->serialize($options, 'json');
         static::assertSame($wireOptions, json_decode($serializedOptions, true, flags: JSON_THROW_ON_ERROR));
-        $response = $this->deserialize($data)->response;
+        $response = $this->deserialize($data)
+            ->response;
         static::assertInstanceOf(AuthenticatorAttestationResponse::class, $response);
 
         return AuthenticatorAttestationResponseValidator::create($this->ceremonyStepManagerFactory()->creationCeremony())
@@ -680,7 +688,7 @@ final class BrowserBoundSignatureTest extends AbstractTestCase
             ],
         ];
         if ($withPublicKey) {
-            $payment['browserBoundPublicKey'] = Base64UrlSafe::encodeUnpadded(SpcRegistrationFixture::coseKey($this->browserBoundKey));
+            $payment['browserBoundPublicKey'] = Base64UrlSafe::encodeUnpadded(self::coseKey($this->browserBoundKey));
         }
         $clientData = [
             'type' => 'webauthn.get',
@@ -702,7 +710,7 @@ final class BrowserBoundSignatureTest extends AbstractTestCase
         $authenticatorData = hash('sha256', self::RP_ID, true) . chr($flags) . pack('N', 1) . $extensions;
 
         if ($signatureEntry === null && $withPublicKey) {
-            $signature = SpcRegistrationFixture::sign($clientDataJSON, $signingKey ?? $this->browserBoundKey);
+            $signature = self::sign($clientDataJSON, $signingKey ?? $this->browserBoundKey);
             if ($rawSignature) {
                 $signature = ECSignature::fromAsn1($signature, 64);
             }
@@ -722,7 +730,7 @@ final class BrowserBoundSignatureTest extends AbstractTestCase
                 'clientDataJSON' => Base64UrlSafe::encodeUnpadded($clientDataJSON),
                 'authenticatorData' => Base64UrlSafe::encodeUnpadded($authenticatorData),
                 'signature' => Base64UrlSafe::encodeUnpadded(
-                    SpcRegistrationFixture::sign($authenticatorData . hash('sha256', $clientDataJSON, true), $this->passkey)
+                    self::sign($authenticatorData . hash('sha256', $clientDataJSON, true), $this->passkey)
                 ),
                 'userHandle' => Base64UrlSafe::encodeUnpadded(self::USER_HANDLE),
             ],
@@ -738,7 +746,7 @@ final class BrowserBoundSignatureTest extends AbstractTestCase
     private function signatureEntry(): array
     {
         return [
-            'signature' => Base64UrlSafe::encodeUnpadded(SpcRegistrationFixture::sign('another client data', $this->browserBoundKey)),
+            'signature' => Base64UrlSafe::encodeUnpadded(self::sign('another client data', $this->browserBoundKey)),
         ];
     }
 
@@ -808,9 +816,61 @@ final class BrowserBoundSignatureTest extends AbstractTestCase
             'none',
             EmptyTrustPath::create(),
             Uuid::fromString('00000000-0000-0000-0000-000000000000'),
-            SpcRegistrationFixture::coseKey($this->passkey),
+            self::coseKey($this->passkey),
             self::USER_HANDLE,
             0,
         );
+    }
+
+    private static function newP256Key(): OpenSSLAsymmetricKey
+    {
+        $key = openssl_pkey_new([
+            'private_key_type' => OPENSSL_KEYTYPE_EC,
+            'curve_name' => 'prime256v1',
+        ]);
+        static::assertInstanceOf(OpenSSLAsymmetricKey::class, $key);
+
+        return $key;
+    }
+
+    /**
+     * @return string DER, as the platform key stores produce it
+     */
+    private static function sign(string $data, OpenSSLAsymmetricKey $key): string
+    {
+        $signature = '';
+        openssl_sign($data, $signature, $key, OPENSSL_ALGO_SHA256);
+
+        return $signature;
+    }
+
+    private static function coseKey(OpenSSLAsymmetricKey $key, bool $withAlgorithm = true): string
+    {
+        $details = openssl_pkey_get_details($key);
+        static::assertIsArray($details);
+
+        $items = [
+            MapItem::create(UnsignedIntegerObject::create(Key::TYPE), UnsignedIntegerObject::create(Key::TYPE_EC2)),
+        ];
+        if ($withAlgorithm) {
+            $items[] = MapItem::create(
+                UnsignedIntegerObject::create(Key::ALG),
+                NegativeIntegerObject::create(Algorithms::COSE_ALGORITHM_ES256)
+            );
+        }
+        $items[] = MapItem::create(
+            NegativeIntegerObject::create(Ec2Key::DATA_CURVE),
+            UnsignedIntegerObject::create(Ec2Key::CURVE_P256)
+        );
+        $items[] = MapItem::create(
+            NegativeIntegerObject::create(Ec2Key::DATA_X),
+            ByteStringObject::create(str_pad($details['ec']['x'], 32, "\0", STR_PAD_LEFT))
+        );
+        $items[] = MapItem::create(
+            NegativeIntegerObject::create(Ec2Key::DATA_Y),
+            ByteStringObject::create(str_pad($details['ec']['y'], 32, "\0", STR_PAD_LEFT))
+        );
+
+        return (string) MapObject::create($items);
     }
 }

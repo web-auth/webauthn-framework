@@ -13,6 +13,18 @@ import { dispatchSignals } from './signals.js';
 const isDictionary = (value) => Object.prototype.toString.call(value) === '[object Object]';
 const hasOwn = (dictionary, name) => Object.prototype.hasOwnProperty.call(dictionary, name);
 
+/**
+ * Read the bytes of `payment.browserBoundSignature.signature` from client extension results.
+ *
+ * With `allowBuffer`, a non-empty ArrayBuffer (the live value of getClientExtensionResults()) is copied, so the bytes
+ * are read before toJSON() can transform the extension results. A string is decoded from base64url or base64, padded
+ * or not, the encodings the server accepts.
+ *
+ * @param {unknown} results Client extension results
+ * @param {boolean} allowBuffer Whether the signature may be an ArrayBuffer
+ * @returns {Uint8Array|undefined} The signature bytes, or undefined when the results carry no browser-bound signature
+ * @throws {TypeError} When the results or the signature are malformed
+ */
 function readBrowserBoundSignature(results, allowBuffer = false) {
     if (results === undefined) {
         return;
@@ -36,11 +48,8 @@ function readBrowserBoundSignature(results, allowBuffer = false) {
     }
     const { signature } = proof;
     if (allowBuffer && signature instanceof ArrayBuffer && signature.byteLength > 0) {
-        // Read the live bytes before toJSON() can transform the extension results.
         return new Uint8Array(signature.slice(0));
     }
-
-    // The existing verifier accepts both alphabets and optional padding.
     if (
         typeof signature !== 'string' ||
         signature.trim() !== signature ||
@@ -52,6 +61,17 @@ function readBrowserBoundSignature(results, allowBuffer = false) {
     return Uint8Array.from(atob(base64), (character) => character.charCodeAt(0));
 }
 
+/**
+ * Serialise a Secure Payment Confirmation registration with credential.toJSON(), keeping its browser-bound signature.
+ *
+ * Some browsers omit `clientExtensionResults.payment` in toJSON(), and the server rejects a registration whose client
+ * data carries a browser-bound public key without that signature. Only the signature is recovered from
+ * getClientExtensionResults(); a signature toJSON() already wrote is kept when it matches the live one.
+ *
+ * @param {PublicKeyCredential} credential
+ * @returns {Object} JSON-serialised credential
+ * @throws {TypeError} When the live and serialised signatures differ or are malformed
+ */
 function serializePaymentRegistration(credential) {
     const liveSignature = readBrowserBoundSignature(credential.getClientExtensionResults(), true);
     const json = credential.toJSON();
@@ -68,8 +88,6 @@ function serializePaymentRegistration(credential) {
         }
         return json;
     }
-
-    // Some browsers omit the payment result in toJSON(). Recover only its signature.
     const results = json.clientExtensionResults;
     return {
         ...json,
