@@ -103,7 +103,10 @@ final class Issue1064RegressionTest extends TestCase
 
     private function requestStack(string $uri): RequestStack
     {
-        return new RequestStack([Request::create($uri)]);
+        $requestStack = new RequestStack();
+        $requestStack->push(Request::create($uri));
+
+        return $requestStack;
     }
 
     /**
