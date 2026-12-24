@@ -23,6 +23,10 @@ final class CheckSignatureTest extends TestCase
 {
     use MockedCredentialRecordTrait;
 
+    /**
+     * The ES256 signature is a DER sequence whose second INTEGER has an unnecessary leading zero, which the DER
+     * decoder refuses as a non-minimal integer.
+     */
     #[Test]
     public function aNonMinimalDerIntegerCausesAnAssertionVerificationFailure(): void
     {
@@ -43,7 +47,6 @@ final class CheckSignatureTest extends TestCase
                 'origin' => 'https://example.com',
             ]),
             AuthenticatorData::create('', hash('sha256', 'example.com', true), "\x01", 1),
-            // The second INTEGER has an unnecessary leading zero.
             hex2bin('300702010102020022')
         );
 
