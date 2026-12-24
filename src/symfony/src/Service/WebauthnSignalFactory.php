@@ -78,10 +78,10 @@ final readonly class WebauthnSignalFactory
      */
     public function forAllAccepted(string $rpId, PublicKeyCredentialUserEntity $user): AllAcceptedCredentials
     {
-        $descriptors = array_map(
+        $descriptors = array_values(array_map(
             static fn (CredentialRecord $record): PublicKeyCredentialDescriptor => $record->getPublicKeyCredentialDescriptor(),
             $this->credentialRepository->findAllForUserEntity($user),
-        );
+        ));
 
         return new AllAcceptedCredentials($this->rpEntity($rpId), $user, $descriptors);
     }

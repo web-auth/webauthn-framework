@@ -6,6 +6,7 @@ namespace Webauthn\Tests\Bundle\Unit\Service;
 
 use const JSON_THROW_ON_ERROR;
 use ParagonIE\ConstantTime\Base64UrlSafe;
+use PHPUnit\Framework\Attributes\DataProviderExternal;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -25,6 +26,8 @@ use Webauthn\PublicKeyCredential;
 use Webauthn\PublicKeyCredentialDescriptor;
 use Webauthn\PublicKeyCredentialUserEntity;
 use Webauthn\Signal\Signal;
+use Webauthn\Tests\Bundle\Unit\Service\Fixture\KeyPreservingCredentialRepository;
+use Webauthn\Tests\CredentialListFixture;
 use Webauthn\TrustPath\EmptyTrustPath;
 
 /**
@@ -112,6 +115,35 @@ final class SignalHelpersTest extends TestCase
         static::assertSame(
             [Base64UrlSafe::encodeUnpadded('cred-A'), Base64UrlSafe::encodeUnpadded('cred-B')],
             $options['allAcceptedCredentialIds'],
+        );
+    }
+
+    /**
+     * @param array<array-key, PublicKeyCredentialDescriptor> $credentials
+     */
+    #[Test]
+    #[DataProviderExternal(CredentialListFixture::class, 'lists')]
+    public function allAcceptedCredentialsFromAKeyedRepositoryAreSerializedAsAList(array $credentials): void
+    {
+        $user = PublicKeyCredentialUserEntity::create('alice', 'user-handle-bytes', 'Alice');
+        $repository = new KeyPreservingCredentialRepository($credentials, $user->id);
+        static::assertSame(array_keys($credentials), array_keys($repository->findAllForUserEntity($user)));
+
+        $signal = (new WebauthnSignalFactory($repository))->forAllAccepted('example.com', $user);
+        static::assertTrue(array_is_list($signal->allAcceptedCredentials));
+        static::assertEquals(array_values($credentials), $signal->allAcceptedCredentials);
+
+        $response = (new WebauthnSignalResponse($this->serializer()))->withSignals([], [$signal]);
+        $payload = json_decode($response->getContent() ?: '', flags: JSON_THROW_ON_ERROR);
+        static::assertIsArray($payload->signals);
+        static::assertCount(1, $payload->signals);
+        static::assertSame('allAcceptedCredentials', $payload->signals[0]->type);
+        $options = $payload->signals[0]->options;
+        static::assertSame('example.com', $options->rpId);
+        static::assertSame(Base64UrlSafe::encodeUnpadded($user->id), $options->userId);
+        static::assertSame(
+            array_column(CredentialListFixture::serializedDescriptors($credentials), 'id'),
+            $options->allAcceptedCredentialIds,
         );
     }
 
