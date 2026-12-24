@@ -32,6 +32,13 @@ final readonly class CacheStorage implements SpcOptionsStorage
         ($saved || $item->getSpcContext() === null) || throw new RuntimeException('Unable to store SPC options.');
     }
 
+    /**
+     * The item is deleted once read. For an SPC item, a failed deletion is refused, so the options cannot be redeemed
+     * again after a cache error. PSR-6 has no atomic read-and-delete, though: two requests carrying the same challenge
+     * at the same time can both read the item before either deletes it, and `deleteItem()` reports success for a key
+     * already gone. This is not a single-use claim: as SpcOptionsStorage says, the relying party claims its pending
+     * operation atomically before acting on the verified payment.
+     */
     public function get(string $challenge): Item
     {
         $key = sprintf('%s-%s', self::CACHE_PARAMETER, hash('xxh128', $challenge));
