@@ -95,6 +95,10 @@ final readonly class SpcCeremonyFixture
         return new SpcContext($origin, $top ?? $origin, $cross, self::EXPIRY);
     }
 
+    /**
+     * The Relying Party ID goes in position: in 5.x, CredentialRecord::create() reads it with func_get_arg() and has
+     * no parameter to name. 6.0 declares it.
+     */
     public function record(): CredentialRecord
     {
         return CredentialRecord::create(
@@ -107,7 +111,11 @@ final readonly class SpcCeremonyFixture
             SpcRegistrationFixture::coseKey($this->passkey),
             $this->handle,
             1,
-            rpId: self::RP_ID,
+            null,
+            null,
+            null,
+            null,
+            self::RP_ID,
         );
     }
 
