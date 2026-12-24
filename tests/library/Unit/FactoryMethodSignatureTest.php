@@ -22,8 +22,8 @@ use Webauthn\CredentialRecord;
 use Webauthn\TrustPath\EmptyTrustPath;
 
 /**
- * The static factories of classes that applications extend keep the signature they had in 5.3: a class overriding
- * create() with that signature must still load. The arguments added in 5.4 are read with func_get_arg() until 6.0.
+ * The static factories declare the arguments added in 5.4, which 5.x read with func_get_arg() so that a class
+ * overriding create() with its 5.3 signature still loaded. A value of another type is refused by the declared type.
  *
  * @internal
  */
@@ -34,14 +34,14 @@ final class FactoryMethodSignatureTest extends TestCase
      */
     public static function factories(): iterable
     {
-        yield 'AuthenticatorAssertionResponse' => [AuthenticatorAssertionResponse::class, 5];
-        yield 'AuthenticatorAttestationResponse' => [AuthenticatorAttestationResponse::class, 3];
-        yield 'CredentialRecord' => [CredentialRecord::class, 13];
+        yield 'AuthenticatorAssertionResponse' => [AuthenticatorAssertionResponse::class, 6];
+        yield 'AuthenticatorAttestationResponse' => [AuthenticatorAttestationResponse::class, 4];
+        yield 'CredentialRecord' => [CredentialRecord::class, 14];
     }
 
     #[Test]
     #[DataProvider('factories')]
-    public function theFactoryDeclaresTheParametersOfVersion53(string $class, int $parameters): void
+    public function theFactoryDeclaresTheParametersAddedIn54(string $class, int $parameters): void
     {
         static::assertSame($parameters, (new ReflectionMethod($class, 'create'))->getNumberOfParameters());
     }
