@@ -1,0 +1,21 @@
+webauthn:
+  options_storage: 'Webauthn\Bundle\Security\Storage\SessionStorage'
+  controllers:
+    enabled: true
+    creation:
+      signup:
+        options_path: '/signup/options'
+        result_path: '/signup'
+        user_entity_guesser: 'Webauthn\Bundle\Security\Guesser\RequestBodyUserEntityGuesser'
+        hide_existing_credentials: true
+  creation_profiles:
+    default:
+      attestation_conveyance: !php/const Webauthn\PublicKeyCredentialCreationOptions::ATTESTATION_CONVEYANCE_PREFERENCE_ENTERPRISE
+  metadata:
+    mds_repository: 'Webauthn\Tests\Bundle\Functional\VendorMetadataStatementRepository'
+    status_report_repository: 'Webauthn\Tests\Bundle\Functional\VendorMetadataStatementRepository'
+    enterprise_attestation_trust_anchors:
+      - '%enterprise_attestation.organization_root_ca%'
+
+services:
+  Webauthn\Tests\Bundle\Functional\VendorMetadataStatementRepository: ~

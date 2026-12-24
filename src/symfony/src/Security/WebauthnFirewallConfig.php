@@ -12,6 +12,7 @@ final readonly class WebauthnFirewallConfig
 {
     /**
      * @param array{
+     *     provider?: string,
      *     user_provider?: ?string,
      *     options_storage?: ?string,
      *     success_handler?: string,
@@ -55,9 +56,12 @@ final readonly class WebauthnFirewallConfig
         return $this->firewallName;
     }
 
+    /**
+     * The name of the user provider set on the authenticator, or null when it uses the one of its firewall.
+     */
     public function getUserProvider(): ?string
     {
-        return $this->options['user_provider'] ?? null;
+        return $this->options['provider'] ?? $this->options['user_provider'] ?? null;
     }
 
     public function getOptionsStorage(): ?string

@@ -1,0 +1,11 @@
+security:
+  providers:
+    staff:
+      memory:
+        users:
+          operator: { roles: [ 'ROLE_ADMIN' ] }
+  firewalls:
+    main:
+      provider: staff
+      webauthn:
+        provider: default

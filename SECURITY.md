@@ -5,8 +5,8 @@ Spomky-Labs has adopted this security disclosure and response policy to ensure w
 
 ## Supported Versions
 
-The Webauthn Framework project maintains release branches for the three most recent minor releases.
-Applicable fixes, including security fixes, may be backported to those three release branches, depending on severity and feasibility. Please refer to [RELEASES.md](RELEASES.md) for details.
+The maintained versions, and until when each one receives bug and security fixes, are listed on the
+[roadmap](https://docs.spomky-labs.com/roadmap/#calendar).
 
 ## Reporting a Vulnerability - Private Disclosure Process
 

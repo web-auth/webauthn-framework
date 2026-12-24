@@ -28,6 +28,7 @@ use Webauthn\Bundle\Repository\CanRegisterUserEntity;
 use Webauthn\Bundle\Repository\CanSaveCredentialRecord;
 use Webauthn\Bundle\Repository\CredentialRecordRepositoryInterface;
 use Webauthn\Bundle\Repository\PublicKeyCredentialUserEntityRepositoryInterface;
+use Webauthn\Bundle\Security\Authentication\Exception\WebauthnAuthenticationFailureException;
 use Webauthn\Bundle\Security\Authentication\WebauthnBadge;
 use Webauthn\Bundle\Security\Authentication\WebauthnBadgeListener;
 use Webauthn\Bundle\Security\Authentication\WebauthnPassport;
@@ -73,8 +74,13 @@ final class WebauthnBadgeListenerRegistrationTest extends TestCase
             return $staff;
         });
 
-        $this->createListener($saved)
-            ->checkPassport($this->createEvent($badge));
+        try {
+            $this->createListener($saved)
+                ->checkPassport($this->createEvent($badge));
+            static::fail('The registration should have been refused.');
+        } catch (WebauthnAuthenticationFailureException $exception) {
+            static::assertSame('The username already exists', $exception->getMessage());
+        }
 
         static::assertSame([[self::USERNAME, self::ATTRIBUTES]], $calls->getArrayCopy());
         static::assertFalse($badge->isResolved());

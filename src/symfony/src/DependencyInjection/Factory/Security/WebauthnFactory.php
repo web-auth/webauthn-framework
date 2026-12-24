@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Webauthn\Bundle\DependencyInjection\Factory\Security;
 
 use function assert;
+use function is_array;
 use function sprintf;
 use Symfony\Bundle\SecurityBundle\DependencyInjection\Security\Factory\AuthenticatorFactoryInterface;
 use Symfony\Bundle\SecurityBundle\DependencyInjection\Security\Factory\FirewallListenerFactoryInterface;
@@ -102,13 +103,39 @@ final readonly class WebauthnFactory implements FirewallListenerFactoryInterface
         return self::AUTHENTICATION_PROVIDER_KEY;
     }
 
+    /**
+     * The "provider" node is the one Symfony reads to give the authenticator a user provider other than the one of its
+     * firewall. The deprecated "user_provider" node, which was never read, is copied to it when "provider" is not set.
+     */
     public function addConfiguration(NodeDefinition $builder): void
     {
         assert($builder instanceof ParentNodeDefinitionInterface);
 
         $builder
+            ->beforeNormalization()
+            ->ifTrue(
+                static fn (mixed $config): bool => is_array($config)
+                    && isset($config['user_provider'])
+                    && ! isset($config['provider'])
+            )
+            ->then(static function (array $config): array {
+                $config['provider'] = $config['user_provider'];
+
+                return $config;
+            })
+            ->end();
+
+        $builder
             ->children()
+            ->scalarNode('provider')
+            ->info('The user provider the credentials of this firewall sign in with. Defaults to the one of the firewall.')
+            ->end()
             ->scalarNode('user_provider')
+            ->setDeprecated(
+                'web-auth/webauthn-symfony-bundle',
+                '5.4.0',
+                'The child node "%node%" at path "%path%" is deprecated. Please use "provider" instead.'
+            )
             ->defaultNull()
             ->end()
             ->scalarNode('options_storage')
