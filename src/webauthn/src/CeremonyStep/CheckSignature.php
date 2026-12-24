@@ -12,6 +12,7 @@ use Cose\Algorithm\Signature\FullySpecified\ESP256;
 use Cose\Algorithm\Signature\RSA\RS256;
 use Cose\Algorithm\Signature\Signature;
 use Cose\Key\Key;
+use InvalidArgumentException;
 use function is_array;
 use function trigger_deprecation;
 use Webauthn\AuthenticatorAssertionResponse;
@@ -66,7 +67,11 @@ final readonly class CheckSignature implements CeremonyStep
         $algorithm instanceof Signature || throw AuthenticatorResponseVerificationException::create(
             'Invalid algorithm identifier. Should refer to a signature algorithm'
         );
-        $signature = CoseSignatureFixer::fix($signature, $algorithm);
+        try {
+            $signature = CoseSignatureFixer::fix($signature, $algorithm);
+        } catch (InvalidArgumentException $exception) {
+            throw AuthenticatorResponseVerificationException::create('Invalid signature.', $exception);
+        }
         $algorithm->verify(
             $dataToVerify,
             $coseKey,
