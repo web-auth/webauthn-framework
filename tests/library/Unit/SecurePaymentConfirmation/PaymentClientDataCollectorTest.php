@@ -30,7 +30,7 @@ final class PaymentClientDataCollectorTest extends AbstractTestCase
     #[Test]
     public function supportsOnlyPaymentGet(): void
     {
-        $collector = new PaymentClientDataCollector($this->getSerializer());
+        $collector = new PaymentClientDataCollector();
         static::assertSame(['payment.get'], $collector->supportedTypes());
     }
 
@@ -72,7 +72,7 @@ final class PaymentClientDataCollectorTest extends AbstractTestCase
     public function rejectsClientDataWithoutPaymentField(): void
     {
         $this->expectException(AuthenticatorResponseVerificationException::class);
-        $this->expectExceptionMessage('Missing "payment" field');
+        $this->expectExceptionMessage('Expected signed SPC payment data.');
 
         $rawData = json_encode([
             'type' => 'payment.get',
@@ -115,7 +115,7 @@ final class PaymentClientDataCollectorTest extends AbstractTestCase
         ]);
 
         $this->expectException(AuthenticatorResponseVerificationException::class);
-        $this->expectExceptionMessage('Payment total.value mismatch');
+        $this->expectExceptionMessage('The SPC payment total does not match.');
 
         $this->collector()
             ->verifyCollectedClientData(
@@ -134,7 +134,7 @@ final class PaymentClientDataCollectorTest extends AbstractTestCase
         ]);
 
         $this->expectException(AuthenticatorResponseVerificationException::class);
-        $this->expectExceptionMessage('Payment rpId mismatch');
+        $this->expectExceptionMessage('The SPC payment scope does not match.');
 
         $this->collector()
             ->verifyCollectedClientData(
@@ -156,7 +156,7 @@ final class PaymentClientDataCollectorTest extends AbstractTestCase
         ]);
 
         $this->expectException(AuthenticatorResponseVerificationException::class);
-        $this->expectExceptionMessage('Payment instrument.displayName mismatch');
+        $this->expectExceptionMessage('The SPC instrument name does not match.');
 
         $this->collector()
             ->verifyCollectedClientData(
@@ -234,6 +234,50 @@ final class PaymentClientDataCollectorTest extends AbstractTestCase
     }
 
     /**
+     * The signed RP ID is required: some implementations additionally send it as `rp`, which must then be the same
+     * (SPC §5.2). An `rp` alone is no RP ID.
+     */
+    #[Test]
+    public function rejectsASignedRpWithoutRpId(): void
+    {
+        $tampered = $this->paymentClientData([
+            'rpId' => null,
+            'rp' => 'example.com',
+        ]);
+
+        $this->expectException(AuthenticatorResponseVerificationException::class);
+        $this->expectExceptionMessage('The SPC payment scope does not match.');
+
+        $this->collector()
+            ->verifyCollectedClientData(
+                $tampered,
+                $this->requestOptionsWithPayment(),
+                $this->fakeAssertionResponse(),
+                'example.com',
+            );
+    }
+
+    /**
+     * An `rp` sent next to the same RP ID is accepted (SPC §5.2).
+     */
+    #[Test]
+    public function acceptsASignedRpNextToTheSameRpId(): void
+    {
+        $clientData = $this->paymentClientData([
+            'rp' => 'example.com',
+        ]);
+
+        $this->collector()
+            ->verifyCollectedClientData(
+                $clientData,
+                $this->requestOptionsWithPayment(),
+                $this->fakeAssertionResponse(),
+                'example.com',
+            );
+        $this->expectNotToPerformAssertions();
+    }
+
+    /**
      * Options carrying the registration input of the extension (`PaymentExtension::register()`) describe no
      * transaction: no signed payment can match them.
      */
@@ -272,7 +316,7 @@ final class PaymentClientDataCollectorTest extends AbstractTestCase
     }
 
     /**
-     * A logo the browser could not load is signed with an empty URL, its label kept (SPC §9.1).
+     * A logo the browser could not load or decode is signed with an empty URL, its label kept (SPC §4.9).
      */
     #[Test]
     public function acceptsALogoTheBrowserCouldNotLoad(): void
@@ -321,7 +365,7 @@ final class PaymentClientDataCollectorTest extends AbstractTestCase
 
     private function collector(): PaymentClientDataCollector
     {
-        return new PaymentClientDataCollector($this->getSerializer());
+        return new PaymentClientDataCollector();
     }
 
     private function requestOptionsWithPayment(): PublicKeyCredentialRequestOptions
