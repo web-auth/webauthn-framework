@@ -40,7 +40,6 @@ use Webauthn\ClientDataCollector\PaymentClientDataCollector;
 use Webauthn\ClientDataCollector\WebauthnAuthenticationCollector;
 use Webauthn\CredentialRecord;
 use Webauthn\Exception\AuthenticatorResponseVerificationException;
-use Webauthn\Exception\InvalidDataException;
 use Webauthn\PublicKeyCredential;
 use Webauthn\PublicKeyCredentialCreationOptions;
 use Webauthn\PublicKeyCredentialDescriptor;
@@ -378,12 +377,19 @@ final class BrowserBoundSignatureTest extends AbstractTestCase
             'publicKey' => $clientData['payment']['browserBoundPublicKey'],
             'algorithm' => -7,
         ];
-        $credential['response']['clientDataJSON'] = Base64UrlSafe::encodeUnpadded(
-            json_encode($clientData, JSON_THROW_ON_ERROR)
-        );
+        $clientDataJSON = json_encode($clientData, JSON_THROW_ON_ERROR);
+        $credential['response']['clientDataJSON'] = Base64UrlSafe::encodeUnpadded($clientDataJSON);
+        $credential['response']['signature'] = Base64UrlSafe::encodeUnpadded(self::sign(
+            Base64UrlSafe::decodeNoPadding($credential['response']['authenticatorData']) . hash(
+                'sha256',
+                $clientDataJSON,
+                true
+            ),
+            $this->passkey
+        ));
 
-        $this->expectException(InvalidDataException::class);
-        $this->expectExceptionMessage('Invalid browserBoundPublicKey');
+        $this->expectException(AuthenticatorResponseVerificationException::class);
+        $this->expectExceptionMessage('Invalid browser-bound public key: expected a non-empty base64url string.');
 
         $this->checkPayment($credential);
     }
@@ -701,6 +707,7 @@ final class BrowserBoundSignatureTest extends AbstractTestCase
                 'displayName' => 'Card',
                 'icon' => 'https://localhost/card.png',
             ],
+            'payeeName' => 'Example Merchant',
         ];
         if ($withPublicKey) {
             $payment['browserBoundPublicKey'] = Base64UrlSafe::encodeUnpadded(self::coseKey($this->browserBoundKey));
@@ -785,6 +792,7 @@ final class BrowserBoundSignatureTest extends AbstractTestCase
                     self::ORIGIN,
                     PaymentCurrencyAmount::create('EUR', '10.00'),
                     PaymentCredentialInstrument::create('Card', 'https://localhost/card.png'),
+                    'Example Merchant',
                 ),
             ]),
         );
@@ -816,7 +824,7 @@ final class BrowserBoundSignatureTest extends AbstractTestCase
         $factory->setExtensionOutputCheckerHandler($extensionOutputCheckerHandler);
         $factory->setClientDataCollectorManager(new ClientDataCollectorManager([
             new WebauthnAuthenticationCollector(),
-            new PaymentClientDataCollector($this->getSerializer()),
+            new PaymentClientDataCollector(),
         ]));
 
         return $factory;

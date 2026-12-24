@@ -451,12 +451,6 @@ parameters:
 			path: ../src/webauthn/src/CeremonyStep/CheckUserWasPresent.php
 
 		-
-			rawMessage: Coalesce operator ?? is unnecessary because the left side is always set and the right side is null.
-			identifier: nullCoalesce.unnecessary
-			count: 1
-			path: ../src/webauthn/src/ClientDataCollector/PaymentClientDataCollector.php
-
-		-
 			rawMessage: '''
 				Instanceof references deprecated class Webauthn\PublicKeyCredentialSource:
 				since 5.3, use CredentialRecord instead. Will be removed in 6.0.

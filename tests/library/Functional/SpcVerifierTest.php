@@ -625,7 +625,7 @@ final class SpcVerifierTest extends TestCase
         $collector = $this->createMock(ClientDataCollector::class);
         $collector->method('supportedTypes')->willReturn(['webauthn.get', 'payment.get', 'webauthn.create']);
         $collector->expects(static::once())->method('verifyCollectedClientData')->willReturnCallback(
-            [new PaymentClientDataCollector($this->serializer), 'verifyCollectedClientData']
+            [new PaymentClientDataCollector(), 'verifyCollectedClientData']
         );
         $this->factory->setClientDataCollectorManager(new ClientDataCollectorManager([$collector]));
         $dispatcher = static::createStub(EventDispatcherInterface::class);
@@ -641,7 +641,6 @@ final class SpcVerifierTest extends TestCase
         $credential = $this->parse($fixture->payment($context));
         static::assertNull($verifier->verifyPayment($fixture->record(), $credential, $fixture->paymentOptions($context), Fixture::RP_ID, null, $context)->registrationPaymentPresent);
         $legacyTerms = Fixture::terms($context);
-        unset($legacyTerms['rpId']);
         $legacyTerms['rp'] = Fixture::RP_ID;
         $legacyCredential = $this->serializer->deserialize(
             json_encode($fixture->payment($context, $legacyTerms), JSON_THROW_ON_ERROR),

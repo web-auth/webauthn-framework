@@ -95,7 +95,7 @@ final class SecurePaymentConfirmationTest extends AbstractTestCase
         // clientDataJSON.payment, NOT in the extension output. So amount
         // tampering is caught by PaymentClientDataCollector, not by
         // PaymentExtensionOutputChecker.
-        $collector = new PaymentClientDataCollector($this->getSerializer());
+        $collector = new PaymentClientDataCollector();
 
         $tamperedClientData = $this->collectedClientDataWithPayment([
             'rpId' => 'example.com',
@@ -130,7 +130,7 @@ final class SecurePaymentConfirmationTest extends AbstractTestCase
         );
 
         $this->expectException(AuthenticatorResponseVerificationException::class);
-        $this->expectExceptionMessage('Payment total.value mismatch');
+        $this->expectExceptionMessage('The SPC payment total does not match.');
 
         $collector->verifyCollectedClientData(
             $tamperedClientData,
