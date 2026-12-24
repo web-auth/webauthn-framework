@@ -9,6 +9,7 @@ use function gettype;
 use InvalidArgumentException;
 use Psr\EventDispatcher\EventDispatcherInterface;
 use function sprintf;
+use Symfony\Component\HttpFoundation\RequestStack;
 use Webauthn\AuthenticationExtensions\AuthenticationExtension;
 use Webauthn\AuthenticationExtensions\AuthenticationExtensions;
 use Webauthn\AuthenticatorSelectionCriteria;
@@ -26,10 +27,14 @@ final class PublicKeyCredentialCreationOptionsFactory implements CanDispatchEven
     private EventDispatcherInterface $eventDispatcher;
 
     /**
+     * The request stack gives the host that becomes the Relying Party ID of a profile configuring neither `rp.id` nor
+     * the deprecated `rp.name`. Without it, or outside a request, such a profile keeps a null ID.
+     *
      * @param array<string, array{rp: array{name: string, id: ?string}, challenge_length: int, timeout?: ?int, attestation_conveyance?: ?string, authenticator_selection_criteria: array{authenticator_attachment: ?string, user_verification: ?string, resident_key: ?string}, public_key_credential_parameters: list<int>, extensions: array<string, mixed>, conditional_create?: bool}> $profiles
      */
     public function __construct(
         private readonly array $profiles,
+        private readonly ?RequestStack $requestStack = null,
     ) {
         $this->eventDispatcher = new NullEventDispatcher();
     }
@@ -162,11 +167,23 @@ final class PublicKeyCredentialCreationOptionsFactory implements CanDispatchEven
      * an empty name and PublicKeyCredentialRpEntityDenormalizer defaults it to the Relying Party ID, so a profile that
      * dropped the deprecated node no longer triggers the deprecation of the entity itself.
      *
+     * A profile configuring neither the ID nor the name takes the host of the current request as its ID, so the
+     * serialized options always carry the `rp` member the WebAuthn IDL requires (issue #1064). It is the host the
+     * bundle verifies the ceremony against when the options carry no ID, so each host still keeps its own
+     * credentials. A configured name without an ID is left untouched: the client then defaults the ID to the
+     * effective domain of the caller's origin.
+     *
      * @param array{rp: array{name: string, id: ?string}} $profile
      */
     private function createRpEntity(array $profile): PublicKeyCredentialRpEntity
     {
-        return PublicKeyCredentialRpEntity::create($profile['rp']['name'], $profile['rp']['id']);
+        $id = $profile['rp']['id'];
+        if ($id === null && $profile['rp']['name'] === '') {
+            $host = $this->requestStack?->getCurrentRequest()?->getHost();
+            $id = $host === '' ? null : $host;
+        }
+
+        return PublicKeyCredentialRpEntity::create($profile['rp']['name'], $id);
     }
 
     /**

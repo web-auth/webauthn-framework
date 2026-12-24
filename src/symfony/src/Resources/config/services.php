@@ -130,7 +130,7 @@ return static function (ContainerConfigurator $container): void {
         ->public();
     $service
         ->set(PublicKeyCredentialCreationOptionsFactory::class)
-        ->args([param('webauthn.creation_profiles')])
+        ->args([param('webauthn.creation_profiles'), service('request_stack')->nullOnInvalid()])
         ->public();
     $service
         ->set(PublicKeyCredentialRequestOptionsFactory::class)
