@@ -4,7 +4,13 @@ declare(strict_types=1);
 
 namespace Webauthn;
 
+use function func_get_arg;
+use function func_num_args;
+use function get_debug_type;
+use function is_string;
+use function sprintf;
 use Symfony\Component\Uid\Uuid;
+use TypeError;
 use Webauthn\TrustPath\TrustPath;
 
 /**
@@ -42,6 +48,13 @@ class CredentialRecord
     }
 
     /**
+     * The method also takes a fourteenth argument, the identifier of the Relying Party the credential is scoped to
+     * ("?string $rpId = null"). It is read with func_get_arg() so that a class extending this one, such as a Doctrine
+     * entity, keeps overriding create() with the signature of 5.3.
+     *
+     * BC NOTE: in 6.0.0, the method declares "?string $rpId = null" as its fourteenth parameter, and a class overriding
+     * create() declares it too.
+     *
      * @param string[] $transports
      * @param array<string, mixed>|null $otherUI
      */
@@ -59,8 +72,12 @@ class CredentialRecord
         ?bool $backupEligible = null,
         ?bool $backupStatus = null,
         ?bool $uvInitialized = null,
-        ?string $rpId = null,
     ): self {
+        $rpId = func_num_args() > 13 ? func_get_arg(13) : null;
+        $rpId === null || is_string($rpId) || throw new TypeError(
+            sprintf('%s(): Argument #14 ($rpId) must be of type ?string, %s given', __METHOD__, get_debug_type($rpId))
+        );
+
         return new self(
             $publicKeyCredentialId,
             $type,
