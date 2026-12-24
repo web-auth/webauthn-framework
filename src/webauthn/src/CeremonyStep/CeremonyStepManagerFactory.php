@@ -97,6 +97,9 @@ final class CeremonyStepManagerFactory implements CanDispatchEvents
     }
 
     /**
+     * Without allowed origins, the ceremonies check the origin with {@see CheckOrigin}, which triggers a deprecation for
+     * any origin other than an HTTPS origin on the host of the request: 6.0.0 only accepts that one in that case.
+     *
      * @param string[] $allowedOrigins
      */
     public function setAllowedOrigins(array $allowedOrigins, bool $allowSubdomains = false): void
@@ -284,6 +287,9 @@ final class CeremonyStepManagerFactory implements CanDispatchEvents
     }
 
     /**
+     * The allowed origins passed to the ceremony take precedence over those of the factory. Without any, the origin is
+     * checked with {@see CheckOrigin}, which 6.0.0 replaces with {@see CheckSameOrigin}.
+     *
      * @param null|string[] $allowedOriginsOverride
      */
     private function buildOriginCheck(

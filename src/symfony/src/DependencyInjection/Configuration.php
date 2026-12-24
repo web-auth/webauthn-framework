@@ -91,7 +91,7 @@ final readonly class Configuration implements ConfigurationInterface
             ->setDeprecated(
                 'web-auth/webauthn-symfony-bundle',
                 '5.4.0',
-                'The "%node%" YAML node is deprecated and will be removed in 6.0. Call "WebauthnAttestationVerifier::withAllowedOrigins(...)" / "WebauthnAssertionVerifier::withAllowedOrigins(...)" on the helper instead. Multi-origin apps can spread a Symfony parameter into the call. Single-origin apps can omit the call entirely: the verifier falls back to the W3C-recommended same-origin check against the request host.'
+                'The "%node%" YAML node is deprecated and will be removed in 6.0. Call "WebauthnAttestationVerifier::withAllowedOrigins(...)" / "WebauthnAssertionVerifier::withAllowedOrigins(...)" on the helper instead. Multi-origin apps can spread a Symfony parameter into the call. Without allowed origins, 5.x accepts the Relying Party ID and its subdomains, with a deprecation for any origin other than the host of the request; 6.0 only accepts an HTTPS origin on the host of the request, so single-origin apps can omit the call. The origins published on "/.well-known/webauthn" move to "webauthn.related_origins.origins".'
             )
             ->info(
                 'Origins accepted for every ceremony. Security: origins sharing a Relying Party ID rarely share a trust level, and any response produced on any entry of this list is accepted for any ceremony. List only the origins that share the trust level of the endpoint, and prefer several narrow lists (per controller, or per verifier through the helpers) over a single broad one. See webauthn.ceremony_origin_pinning to also require the response to come from the origin the ceremony was started on.'
@@ -124,6 +124,14 @@ final readonly class Configuration implements ConfigurationInterface
             ->addDefaultsIfNotSet()
             ->info('Related Origin Requests (WebAuthn Level 3) settings, applied to the "/.well-known/webauthn" endpoint.')
             ->children()
+            ->arrayNode('origins')
+            ->info(
+                'Origins published on the "/.well-known/webauthn" endpoint, which is only served when this list or "webauthn.allowed_origins" is not empty. The list is independent from the origins the verifiers accept. When it is empty, the endpoint publishes the deprecated "webauthn.allowed_origins" instead; 6.0 publishes this list only.'
+            )
+            ->scalarPrototype()
+            ->cannotBeEmpty()
+            ->end()
+            ->end()
             ->scalarNode('public_suffix_resolver')
             ->defaultNull()
             ->info(
@@ -688,6 +696,11 @@ final readonly class Configuration implements ConfigurationInterface
             )
             ->end()
             ->booleanNode('tpm_acknowledge_insecure_algorithm')
+            ->setDeprecated(
+                'web-auth/webauthn-symfony-bundle',
+                '5.4.0',
+                'The "%path%.%node%" option is deprecated and will be removed in 6.0.0, which rejects the TPM attestation statements signed with RS1.'
+            )
             ->defaultFalse()
             ->info(
                 'Acknowledge that RS1 (RSASSA-PKCS1-v1_5 with SHA-1) is insecure and verify the TPM attestation statements signed with it. Without this acknowledgement, verifying such a statement emits a warning, which the Symfony error handler turns into an exception in debug mode and which cose-lib v5 will replace with an exception. Enable it only when the application has to keep registering these TPMs, for instance to pass the platform attestation tests of the FIDO Conformance Tools.'
