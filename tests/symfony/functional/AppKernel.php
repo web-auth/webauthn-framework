@@ -23,6 +23,11 @@ class AppKernel extends Kernel
         parent::__construct($environment, true);
     }
 
+    protected function checkoutTemporaryDirectory(string $namespace): string
+    {
+        return sys_get_temp_dir() . '/webauthn-' . $namespace . '/' . hash('sha256', $this->getProjectDir());
+    }
+
     public function registerBundles(): iterable
     {
         return [

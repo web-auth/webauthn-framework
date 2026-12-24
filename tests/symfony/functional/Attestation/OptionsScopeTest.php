@@ -6,17 +6,21 @@ namespace Webauthn\Tests\Bundle\Functional\Attestation;
 
 use InvalidArgumentException;
 use const JSON_THROW_ON_ERROR;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Component\BrowserKit\Cookie;
 use Symfony\Component\HttpFoundation\Request;
 use Webauthn\Bundle\Security\Authentication\Token\WebauthnToken;
+use Webauthn\Bundle\Security\Storage\Item;
 use Webauthn\PublicKeyCredentialCreationOptions;
 use Webauthn\PublicKeyCredentialDescriptor;
 use Webauthn\PublicKeyCredentialRpEntity;
 use Webauthn\PublicKeyCredentialUserEntity;
+use Webauthn\Tests\Bundle\Functional\CustomSessionStorage;
 use Webauthn\Tests\Bundle\Functional\User;
 use Webauthn\Tests\Bundle\Functional\WebauthnTestCase;
+use Webauthn\Tests\SpcCeremonyFixture;
 
 /**
  * Creation options issued by one endpoint cannot be redeemed at the result endpoint of another one
@@ -69,6 +73,29 @@ final class OptionsScopeTest extends WebauthnTestCase
             $client->getResponse()
                 ->getContent()
         );
+    }
+
+    #[Test]
+    #[DataProvider('ordinaryCreationEndpoints')]
+    public function ordinaryRegistrationRefusesMarkedOptionsEvenUnderItsOwnScope(string $endpoint, string $scope, int $status): void
+    {
+        $client = $this->createClientKeepingTheStoredOptions();
+        $this->logIn($client);
+        $fixture = new SpcCeremonyFixture();
+        $options = $fixture->registrationOptions(rpId: 'localhost');
+        static::getContainer()->get(CustomSessionStorage::class)->store(
+            Item::create($options, $options->user)->withScope($scope)->withSpc(SpcCeremonyFixture::context('https://localhost'))
+        );
+
+        $this->postJson($client, $endpoint, self::ATTESTATION);
+        static::assertResponseStatusCodeSame($status);
+        static::assertStringContainsString('The options were not issued by this', (string) $client->getResponse()->getContent());
+    }
+
+    public static function ordinaryCreationEndpoints(): iterable
+    {
+        yield 'controller' => ['/devices/add', 'controllers.creation.test', 400];
+        yield 'firewall' => ['/api/register', 'firewall.main', 401];
     }
 
     private function createClientKeepingTheStoredOptions(): KernelBrowser

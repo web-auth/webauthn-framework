@@ -5,12 +5,20 @@ declare(strict_types=1);
 namespace Webauthn\Tests\Bundle\Functional\Assertion;
 
 use const JSON_THROW_ON_ERROR;
+use ParagonIE\ConstantTime\Base64UrlSafe;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
+use Symfony\Component\BrowserKit\Cookie;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\RequestStack;
+use Webauthn\Bundle\Security\Storage\Item;
+use Webauthn\Bundle\Security\Storage\SessionStorage;
+use Webauthn\PublicKeyCredentialRequestOptions;
 use Webauthn\Tests\Bundle\Functional\OptionsScopeAppKernel;
 use Webauthn\Tests\Bundle\Functional\PublicKeyCredentialSourceRepository;
 use Webauthn\Tests\Bundle\Functional\WebauthnTestCase;
+use Webauthn\Tests\SpcCeremonyFixture;
 
 /**
  * A challenge issued by one endpoint, and therefore built from its profile, cannot be redeemed at the result endpoint
@@ -25,6 +33,18 @@ use Webauthn\Tests\Bundle\Functional\WebauthnTestCase;
 final class OptionsScopeTest extends WebauthnTestCase
 {
     private const ORIGIN = 'https://localhost';
+
+    #[Test]
+    public function theOptionsScopeKernelUsesPathsSpecificToTheCheckout(): void
+    {
+        $kernel = new OptionsScopeAppKernel('test');
+        $otherEnvironment = new OptionsScopeAppKernel('test_other');
+        $directory = sys_get_temp_dir() . '/webauthn-options-scope/' . hash('sha256', $kernel->getProjectDir());
+
+        static::assertSame($directory . '/cache/test', $kernel->getCacheDir());
+        static::assertSame($directory . '/cache/test_other', $otherEnvironment->getCacheDir());
+        static::assertSame($directory . '/logs', $kernel->getLogDir());
+    }
 
     #[Test]
     public function aRequestControllerRefusesAChallengeIssuedByAnotherRequestController(): void
@@ -122,6 +142,38 @@ final class OptionsScopeTest extends WebauthnTestCase
             $client->getResponse()
                 ->getContent()
         );
+    }
+
+    #[Test]
+    #[DataProvider('ordinaryAssertionEndpoints')]
+    public function ordinaryAssertionRefusesMarkedOptionsEvenUnderItsOwnScope(string $endpoint, string $scope, int $status): void
+    {
+        $client = $this->createHttpsClient();
+        $securityKey = $this->registerSecurityKeyOfAdmin();
+        $challenge = random_bytes(32);
+        $stack = static::getContainer()->get(RequestStack::class);
+        $request = new Request();
+        $session = static::getContainer()->get('session.factory')->createSession();
+        $request->setSession($session);
+        $stack->push($request);
+        try {
+            (new SessionStorage($stack))->store(Item::create(PublicKeyCredentialRequestOptions::create($challenge, 'localhost'), null)
+                ->withScope($scope)->withSpc(SpcCeremonyFixture::context(self::ORIGIN)));
+        } finally {
+            $stack->pop();
+        }
+        $session->save();
+        $client->getCookieJar()->set(new Cookie($session->getName(), $session->getId()));
+
+        $this->postJson($client, $endpoint, $securityKey->getAssertion(Base64UrlSafe::encodeUnpadded($challenge), self::ORIGIN, true));
+        static::assertResponseStatusCodeSame($status);
+        static::assertStringContainsString('The options were not issued by this', (string) $client->getResponse()->getContent());
+    }
+
+    public static function ordinaryAssertionEndpoints(): iterable
+    {
+        yield 'controller' => ['/step-up', 'controllers.request.step_up', 400];
+        yield 'firewall' => ['/api/login', 'firewall.main', 401];
     }
 
     protected static function getKernelClass(): string

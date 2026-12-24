@@ -10,6 +10,97 @@ import {
 
 import { dispatchSignals } from './signals.js';
 
+const isDictionary = (value) => Object.prototype.toString.call(value) === '[object Object]';
+const hasOwn = (dictionary, name) => Object.prototype.hasOwnProperty.call(dictionary, name);
+
+/**
+ * Read the bytes of `payment.browserBoundSignature.signature` from client extension results.
+ *
+ * With `allowBuffer`, a non-empty ArrayBuffer (the live value of getClientExtensionResults()) is copied, so the bytes
+ * are read before toJSON() can transform the extension results. A string is decoded from base64url or base64, padded
+ * or not, the encodings the server accepts.
+ *
+ * @param {unknown} results Client extension results
+ * @param {boolean} allowBuffer Whether the signature may be an ArrayBuffer
+ * @returns {Uint8Array|undefined} The signature bytes, or undefined when the results carry no browser-bound signature
+ * @throws {TypeError} When the results or the signature are malformed
+ */
+function readBrowserBoundSignature(results, allowBuffer = false) {
+    if (results === undefined) {
+        return;
+    }
+    if (!isDictionary(results)) {
+        throw new TypeError('Expected an object for client extension results.');
+    }
+    if (!hasOwn(results, 'payment')) {
+        return;
+    }
+    const { payment } = results;
+    if (!isDictionary(payment)) {
+        throw new TypeError('Expected an object for the payment extension result.');
+    }
+    if (!hasOwn(payment, 'browserBoundSignature')) {
+        return;
+    }
+    const proof = payment.browserBoundSignature;
+    if (!isDictionary(proof) || !hasOwn(proof, 'signature')) {
+        throw new TypeError('Expected a browser-bound signature.');
+    }
+    const { signature } = proof;
+    if (allowBuffer && signature instanceof ArrayBuffer && signature.byteLength > 0) {
+        return new Uint8Array(signature.slice(0));
+    }
+    if (
+        typeof signature !== 'string' ||
+        signature.trim() !== signature ||
+        !/^(?:[A-Za-z0-9_-]+|[A-Za-z0-9+/]+)={0,2}$/.test(signature)
+    ) {
+        throw new TypeError('Invalid browser-bound signature encoding.');
+    }
+    const base64 = signature.replace(/-/g, '+').replace(/_/g, '/');
+    return Uint8Array.from(atob(base64), (character) => character.charCodeAt(0));
+}
+
+/**
+ * Serialise a Secure Payment Confirmation registration with credential.toJSON(), keeping its browser-bound signature.
+ *
+ * Some browsers omit `clientExtensionResults.payment` in toJSON(), and the server rejects a registration whose client
+ * data carries a browser-bound public key without that signature. Only the signature is recovered from
+ * getClientExtensionResults(); a signature toJSON() already wrote is kept when it matches the live one.
+ *
+ * @param {PublicKeyCredential} credential
+ * @returns {Object} JSON-serialised credential
+ * @throws {TypeError} When the live and serialised signatures differ or are malformed
+ */
+function serializePaymentRegistration(credential) {
+    const liveSignature = readBrowserBoundSignature(credential.getClientExtensionResults(), true);
+    const json = credential.toJSON();
+    const serializedSignature = readBrowserBoundSignature(json.clientExtensionResults);
+    if (!liveSignature) {
+        return json;
+    }
+    if (serializedSignature) {
+        if (
+            liveSignature.length !== serializedSignature.length ||
+            liveSignature.some((byte, index) => byte !== serializedSignature[index])
+        ) {
+            throw new TypeError('Conflicting browser-bound signatures.');
+        }
+        return json;
+    }
+    const results = json.clientExtensionResults;
+    return {
+        ...json,
+        clientExtensionResults: {
+            ...results,
+            payment: {
+                ...results?.payment,
+                browserBoundSignature: { signature: bufferToBase64URLString(liveSignature.buffer) },
+            },
+        },
+    };
+}
+
 /**
  * @typedef {import('@simplewebauthn/browser').PublicKeyCredentialCreationOptionsJSON} PublicKeyCredentialCreationOptionsJSON
  * @typedef {import('@simplewebauthn/browser').PublicKeyCredentialRequestOptionsJSON} PublicKeyCredentialRequestOptionsJSON
@@ -445,6 +536,7 @@ export default class BaseController extends Controller {
      * @returns {Promise<Object>} JSON-serialised credential (via credential.toJSON())
      */
     async _nativeCreate(optionsJSON, extras = {}) {
+        const isPayment = optionsJSON.extensions?.payment?.isPayment === true;
         const publicKey = PublicKeyCredential.parseCreationOptionsFromJSON(optionsJSON);
         const credential = await navigator.credentials.create({
             publicKey,
@@ -454,7 +546,7 @@ export default class BaseController extends Controller {
         if (credential === null) {
             throw new Error('navigator.credentials.create() returned null');
         }
-        return credential.toJSON();
+        return isPayment ? serializePaymentRegistration(credential) : credential.toJSON();
     }
 
     /**

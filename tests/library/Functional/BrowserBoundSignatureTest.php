@@ -20,6 +20,7 @@ use const OPENSSL_ALGO_SHA256;
 use const OPENSSL_KEYTYPE_EC;
 use OpenSSLAsymmetricKey;
 use ParagonIE\ConstantTime\Base64UrlSafe;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use const STR_PAD_LEFT;
 use function strlen;
@@ -32,13 +33,13 @@ use Webauthn\AuthenticatorAssertionResponse;
 use Webauthn\AuthenticatorAssertionResponseValidator;
 use Webauthn\AuthenticatorAttestationResponse;
 use Webauthn\AuthenticatorAttestationResponseValidator;
+use Webauthn\AuthenticatorSelectionCriteria;
 use Webauthn\CeremonyStep\CeremonyStepManagerFactory;
 use Webauthn\ClientDataCollector\ClientDataCollectorManager;
 use Webauthn\ClientDataCollector\PaymentClientDataCollector;
 use Webauthn\ClientDataCollector\WebauthnAuthenticationCollector;
 use Webauthn\CredentialRecord;
 use Webauthn\Exception\AuthenticatorResponseVerificationException;
-use Webauthn\Exception\InvalidDataException;
 use Webauthn\PublicKeyCredential;
 use Webauthn\PublicKeyCredentialCreationOptions;
 use Webauthn\PublicKeyCredentialDescriptor;
@@ -80,6 +81,8 @@ final class BrowserBoundSignatureTest extends AbstractTestCase
 
     private const CHALLENGE = 'a challenge of the relying party';
 
+    private const SHARED_REGISTRATION = __DIR__ . '/../../fixtures/spc/registration-with-bbk.json';
+
     private OpenSSLAsymmetricKey $passkey;
 
     private OpenSSLAsymmetricKey $browserBoundKey;
@@ -100,6 +103,49 @@ final class BrowserBoundSignatureTest extends AbstractTestCase
         $credentialRecord = $this->register(true, true);
 
         static::assertSame($this->credentialId, $credentialRecord->publicKeyCredentialId);
+    }
+
+    /**
+     * @return iterable<string, array{string, bool, bool}>
+     */
+    public static function sharedRegistrationEncodings(): iterable
+    {
+        yield 'default preferences, unpadded base64url' => ['default', true, false];
+        yield 'explicit preferences, padded base64url' => ['explicit', true, true];
+        yield 'default preferences, unpadded standard base64' => ['default', false, false];
+        yield 'explicit preferences, padded standard base64' => ['explicit', false, true];
+    }
+
+    /**
+     * The registration in `tests/fixtures/spc/registration-with-bbk.json` is the payload the Stimulus registration
+     * controller tests expect it to post. It verifies here with the browser-bound signature in every encoding the
+     * controller may forward from `toJSON()`, so the payload the controller rebuilds is one the server accepts.
+     */
+    #[Test]
+    #[DataProvider('sharedRegistrationEncodings')]
+    public function theRegistrationPayloadSharedWithStimulusVerifies(
+        string $variant,
+        bool $urlSafe,
+        bool $padded
+    ): void {
+        $fixture = self::sharedRegistration();
+        $data = $fixture['credential'];
+        $signature = Base64UrlSafe::decodeNoPadding(
+            $data['clientExtensionResults']['payment']['browserBoundSignature']['signature']
+        );
+        $encoded = base64_encode($signature);
+        static::assertStringEndsWith('=', $encoded);
+        static::assertMatchesRegularExpression('~[+/]~', $encoded);
+        if ($urlSafe) {
+            $encoded = strtr($encoded, '+/', '-_');
+        }
+        $data['clientExtensionResults']['payment']['browserBoundSignature']['signature'] = $padded
+            ? $encoded
+            : rtrim($encoded, '=');
+
+        $record = $this->checkSharedRegistration($data, $variant, $fixture['options'][$variant]);
+
+        static::assertSame(Base64UrlSafe::decodeNoPadding($data['id']), $record->publicKeyCredentialId);
     }
 
     #[Test]
@@ -331,12 +377,19 @@ final class BrowserBoundSignatureTest extends AbstractTestCase
             'publicKey' => $clientData['payment']['browserBoundPublicKey'],
             'algorithm' => -7,
         ];
-        $credential['response']['clientDataJSON'] = Base64UrlSafe::encodeUnpadded(
-            json_encode($clientData, JSON_THROW_ON_ERROR)
-        );
+        $clientDataJSON = json_encode($clientData, JSON_THROW_ON_ERROR);
+        $credential['response']['clientDataJSON'] = Base64UrlSafe::encodeUnpadded($clientDataJSON);
+        $credential['response']['signature'] = Base64UrlSafe::encodeUnpadded(self::sign(
+            Base64UrlSafe::decodeNoPadding($credential['response']['authenticatorData']) . hash(
+                'sha256',
+                $clientDataJSON,
+                true
+            ),
+            $this->passkey
+        ));
 
-        $this->expectException(InvalidDataException::class);
-        $this->expectExceptionMessage('Invalid browserBoundPublicKey');
+        $this->expectException(AuthenticatorResponseVerificationException::class);
+        $this->expectExceptionMessage('Invalid browser-bound public key: expected a non-empty base64url string.');
 
         $this->checkPayment($credential);
     }
@@ -454,6 +507,21 @@ final class BrowserBoundSignatureTest extends AbstractTestCase
         static::assertSame(1, $credentialRecord->counter);
     }
 
+    /**
+     * A browser without Secure Payment Confirmation ignores the `payment` extension and returns a plain assertion: the
+     * user confirmed no transaction, its client data has the type "webauthn.get" and no payment data (SPC §9.1).
+     */
+    #[Test]
+    public function aPlainAssertionForPaymentOptionsIsRejected(): void
+    {
+        $credential = $this->payment(false, null, false, null, [], false);
+
+        $this->expectException(AuthenticatorResponseVerificationException::class);
+        $this->expectExceptionMessage('The client data type is not "payment.get".');
+
+        $this->checkPayment($credential);
+    }
+
     private function register(
         bool $withPublicKey,
         bool $withSignature,
@@ -567,6 +635,50 @@ final class BrowserBoundSignatureTest extends AbstractTestCase
     }
 
     /**
+     * @return array<string, mixed>
+     */
+    private static function sharedRegistration(): array
+    {
+        return json_decode(file_get_contents(self::SHARED_REGISTRATION) ?: '', true, flags: JSON_THROW_ON_ERROR);
+    }
+
+    /**
+     * Checks the shared registration against the options it was issued with, after making sure the serializer still
+     * issues them as the fixture records them.
+     *
+     * @param array<string, mixed> $data
+     * @param array<string, mixed> $wireOptions
+     */
+    private function checkSharedRegistration(array $data, string $variant, array $wireOptions): CredentialRecord
+    {
+        $algorithm = PublicKeyCredentialParameters::createPk(Algorithms::COSE_ALGORITHM_ES256);
+        $options = PublicKeyCredentialCreationOptions::create(
+            PublicKeyCredentialRpEntity::create('Test RP', self::RP_ID),
+            PublicKeyCredentialUserEntity::create(
+                'example',
+                Base64UrlSafe::decodeNoPadding($wireOptions['user']['id']),
+                'Example User'
+            ),
+            Base64UrlSafe::decodeNoPadding($wireOptions['challenge']),
+            [$algorithm],
+            AuthenticatorSelectionCriteria::create('platform', 'required', 'required'),
+            PublicKeyCredentialCreationOptions::ATTESTATION_CONVEYANCE_PREFERENCE_NONE,
+            [],
+            null,
+            AuthenticationExtensions::create([PaymentExtension::register($variant === 'explicit' ? [$algorithm] : null)]),
+        );
+        $serializedOptions = $this->getSerializer()
+            ->serialize($options, 'json');
+        static::assertSame($wireOptions, json_decode($serializedOptions, true, flags: JSON_THROW_ON_ERROR));
+        $response = $this->deserialize($data)
+            ->response;
+        static::assertInstanceOf(AuthenticatorAttestationResponse::class, $response);
+
+        return AuthenticatorAttestationResponseValidator::create($this->ceremonyStepManagerFactory()->creationCeremony())
+            ->check($response, $options, self::RP_ID);
+    }
+
+    /**
      * The JSON a browser posts after a Secure Payment Confirmation authentication.
      *
      * @param array<string, mixed>|null $signatureEntry The `browserBoundSignature` member sent as it is; when null, a
@@ -595,6 +707,7 @@ final class BrowserBoundSignatureTest extends AbstractTestCase
                 'displayName' => 'Card',
                 'icon' => 'https://localhost/card.png',
             ],
+            'payeeName' => 'Example Merchant',
         ];
         if ($withPublicKey) {
             $payment['browserBoundPublicKey'] = Base64UrlSafe::encodeUnpadded(self::coseKey($this->browserBoundKey));
@@ -679,6 +792,7 @@ final class BrowserBoundSignatureTest extends AbstractTestCase
                     self::ORIGIN,
                     PaymentCurrencyAmount::create('EUR', '10.00'),
                     PaymentCredentialInstrument::create('Card', 'https://localhost/card.png'),
+                    'Example Merchant',
                 ),
             ]),
         );
@@ -710,7 +824,7 @@ final class BrowserBoundSignatureTest extends AbstractTestCase
         $factory->setExtensionOutputCheckerHandler($extensionOutputCheckerHandler);
         $factory->setClientDataCollectorManager(new ClientDataCollectorManager([
             new WebauthnAuthenticationCollector(),
-            new PaymentClientDataCollector($this->getSerializer()),
+            new PaymentClientDataCollector(),
         ]));
 
         return $factory;

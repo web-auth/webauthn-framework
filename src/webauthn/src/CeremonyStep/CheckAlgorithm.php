@@ -7,9 +7,11 @@ namespace Webauthn\CeremonyStep;
 use CBOR\Decoder;
 use CBOR\Normalizable;
 use Cose\Algorithms;
+use Cose\Key\AkpKey;
 use Cose\Key\Key;
 use function count;
 use function in_array;
+use InvalidArgumentException;
 use function is_array;
 use function sprintf;
 use function trigger_deprecation;
@@ -85,6 +87,38 @@ class CheckAlgorithm implements CeremonyStep
         ) || throw AuthenticatorResponseVerificationException::create(
             sprintf('Invalid algorithm. Expected one of %s but got %d', implode(', ', $algorithms), $coseKey->alg())
         );
+        $this->checkAlgorithmKeyPair($coseKey);
+    }
+
+    /**
+     * Checks a credential public key of the Algorithm Key Pair type (AKP, RFC 9964 section 3) before the Relying Party
+     * stores it. With the "none" attestation, no signature is verified with that key during the registration, so a
+     * malformed key would only fail at the first authentication.
+     *
+     * A key declaring ML-DSA-44, ML-DSA-65 or ML-DSA-87 must be an AKP key whose public key has the length that
+     * RFC 9964 section 5 gives for the parameter set. ML-DSA is the only AKP algorithm this library validates; the other
+     * algorithms it supports require an EC2, OKP or RSA key (RFC 9053 section 2), so an AKP key declaring one of them is
+     * rejected.
+     */
+    private function checkAlgorithmKeyPair(Key $coseKey): void
+    {
+        $mlDsa = in_array($coseKey->alg(), [
+            Algorithms::COSE_ALGORITHM_ML_DSA_44,
+            Algorithms::COSE_ALGORITHM_ML_DSA_65,
+            Algorithms::COSE_ALGORITHM_ML_DSA_87,
+        ], true);
+        if (! $mlDsa) {
+            ! $coseKey->typeIs(Key::TYPE_AKP) || throw AuthenticatorResponseVerificationException::create(
+                'Unsupported credential algorithm for an AKP key.'
+            );
+
+            return;
+        }
+        try {
+            AkpKey::create($coseKey->getData());
+        } catch (InvalidArgumentException $exception) {
+            throw AuthenticatorResponseVerificationException::create($exception->getMessage(), $exception);
+        }
     }
 
     /**

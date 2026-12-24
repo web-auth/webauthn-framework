@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Webauthn\Bundle\Service;
 
+use Psr\Clock\ClockInterface;
 use Symfony\Component\Serializer\SerializerInterface;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 use Webauthn\Bundle\Repository\CredentialRecordRepositoryInterface;
@@ -49,6 +50,7 @@ final readonly class WebauthnOptionsResponse
         private ValidatorInterface $validator,
         private CredentialRecordRepositoryInterface $credentialRepository,
         private ?FakeCredentialGenerator $fakeCredentialGenerator = null,
+        private ?ClockInterface $clock = null,
     ) {
     }
 
@@ -63,6 +65,7 @@ final readonly class WebauthnOptionsResponse
             $this->credentialRepository,
             $rpId,
             $user,
+            $this->clock,
         );
     }
 
@@ -75,6 +78,7 @@ final readonly class WebauthnOptionsResponse
             $this->credentialRepository,
             $rpId,
             $this->fakeCredentialGenerator,
+            $this->clock,
         );
     }
 }

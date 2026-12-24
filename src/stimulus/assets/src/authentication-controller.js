@@ -153,35 +153,7 @@ export default class AuthenticationController extends BaseController {
      */
     async _processAuthentication(credentialRequestOptions, startAuthenticationOptions = {}) {
         try {
-            // We mutate options here (uiMode pop). Native path needs the
-            // un-pre-processed JSON so we can pass it through
-            // parseRequestOptionsFromJSON intact.
-            const uiMode = this._extractUiMode(credentialRequestOptions);
-
-            let credential;
-            if (this._supportsNativeJsonHelpers()) {
-                // WebAuthn L3 §5.1.14: parseRequestOptionsFromJSON converts
-                // every standard field including known extensions, so no
-                // _processExtensionsInput pass is needed on this path.
-                const nativeExtras = uiMode === null ? {} : { uiMode };
-                if (startAuthenticationOptions.useBrowserAutofill === true) {
-                    nativeExtras.mediation = 'conditional';
-                }
-                credential = await this._nativeGet(credentialRequestOptions, nativeExtras);
-            } else {
-                const processedOptions = this._processExtensionsInput(credentialRequestOptions);
-                if (uiMode === 'immediate') {
-                    // SimpleWebAuthn 13.x has no native `uiMode` support yet,
-                    // so we call `navigator.credentials.get()` directly and
-                    // rely on PublicKeyCredential.toJSON() for the response shape.
-                    credential = await this._getCredentialWithUiMode(processedOptions, uiMode);
-                } else {
-                    credential = await startAuthentication({
-                        optionsJSON: processedOptions,
-                        ...startAuthenticationOptions,
-                    });
-                }
-            }
+            let credential = await this._requestCredential(credentialRequestOptions, startAuthenticationOptions);
 
             // Run on both paths: subclasses (e.g. payment-controller) hook
             // here for non-WebAuthn-L3 extensions like SPC's `payment` that
@@ -219,6 +191,44 @@ export default class AuthenticationController extends BaseController {
                 this._dispatchEvent('webauthn:authentication:error', { error });
             }
         }
+    }
+
+    /**
+     * Ask the user agent for an assertion and return it as JSON.
+     *
+     * `uiMode` is popped off the options first, so the native path hands the remaining JSON to
+     * `parseRequestOptionsFromJSON` intact: that parser converts every standard field, known extensions included
+     * (WebAuthn L3 §5.1.14), so no `_processExtensionsInput` pass is needed there. Without the native helpers, the
+     * options go through `_processExtensionsInput` and then SimpleWebAuthn, except for `uiMode: "immediate"`, which
+     * SimpleWebAuthn 13.x does not forward: `navigator.credentials.get()` is then called directly.
+     *
+     * Subclasses that obtain the assertion another way override this method.
+     *
+     * @protected
+     * @param {PublicKeyCredentialRequestOptionsJSON} credentialRequestOptions WebAuthn credential request options.
+     * @param {Partial<StartAuthenticationOpts>} [startAuthenticationOptions] Options for startAuthentication call.
+     * @returns {Promise<AuthenticationResponseJSON>} JSON-serialised credential.
+     */
+    async _requestCredential(credentialRequestOptions, startAuthenticationOptions = {}) {
+        const uiMode = this._extractUiMode(credentialRequestOptions);
+
+        if (this._supportsNativeJsonHelpers()) {
+            const nativeExtras = uiMode === null ? {} : { uiMode };
+            if (startAuthenticationOptions.useBrowserAutofill === true) {
+                nativeExtras.mediation = 'conditional';
+            }
+            return this._nativeGet(credentialRequestOptions, nativeExtras);
+        }
+
+        const processedOptions = this._processExtensionsInput(credentialRequestOptions);
+        if (uiMode === 'immediate') {
+            return this._getCredentialWithUiMode(processedOptions, uiMode);
+        }
+
+        return startAuthentication({
+            optionsJSON: processedOptions,
+            ...startAuthenticationOptions,
+        });
     }
 
     /**

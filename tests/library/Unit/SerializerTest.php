@@ -6,10 +6,13 @@ namespace Webauthn\Tests\Unit;
 
 use const JSON_THROW_ON_ERROR;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\DataProviderExternal;
 use PHPUnit\Framework\Attributes\Test;
 use function sprintf;
 use Symfony\Component\Serializer\Encoder\JsonEncode;
 use Symfony\Component\Serializer\Normalizer\AbstractObjectNormalizer;
+use Webauthn\AuthenticationExtensions\AuthenticationExtension;
+use Webauthn\AuthenticationExtensions\AuthenticationExtensions;
 use Webauthn\AuthenticatorSelectionCriteria;
 use Webauthn\Exception\InvalidDataException;
 use Webauthn\MetadataService\Statement\MetadataStatement;
@@ -17,12 +20,14 @@ use Webauthn\PublicKeyCredential;
 use Webauthn\PublicKeyCredentialCreationOptions;
 use Webauthn\PublicKeyCredentialDescriptor;
 use Webauthn\PublicKeyCredentialParameters;
+use Webauthn\PublicKeyCredentialRequestOptions;
 use Webauthn\PublicKeyCredentialRpEntity;
 use Webauthn\PublicKeyCredentialUserEntity;
 use Webauthn\Signal\AllAcceptedCredentials;
 use Webauthn\Signal\CurrentUserDetails;
 use Webauthn\Signal\UnknownCredential;
 use Webauthn\Tests\AbstractTestCase;
+use Webauthn\Tests\CredentialListFixture;
 use Webauthn\TrustPath\CertificateTrustPath;
 use Webauthn\TrustPath\EmptyTrustPath;
 use Webauthn\TrustPath\TrustPath;
@@ -369,6 +374,71 @@ final class SerializerTest extends AbstractTestCase
             '{"rpId":"rp.example.com","userId":"dXNlci0x","allAcceptedCredentialIds":["Y3JlZC0x","Y3JlZC0y"]}',
             $json
         );
+    }
+
+    /**
+     * @param array<array-key, PublicKeyCredentialDescriptor> $credentials
+     */
+    #[Test]
+    #[DataProviderExternal(CredentialListFixture::class, 'lists')]
+    public function credentialOptionsSerializeKeyedDescriptorsAsLists(array $credentials): void
+    {
+        $rp = PublicKeyCredentialRpEntity::create('Example', 'example.com');
+        $user = PublicKeyCredentialUserEntity::create('alice', 'user-handle', 'Alice');
+        $extensions = AuthenticationExtensions::create([
+            AuthenticationExtension::create('example', [
+                'setting' => true,
+            ]),
+        ]);
+        $creation = PublicKeyCredentialCreationOptions::create(
+            $rp,
+            $user,
+            'challenge',
+            excludeCredentials: $credentials,
+            extensions: $extensions,
+        );
+        $request = PublicKeyCredentialRequestOptions::create(
+            'challenge',
+            rpId: $rp->id,
+            allowCredentials: $credentials,
+            extensions: $extensions,
+        );
+        $serializer = $this->getSerializer();
+        $expected = CredentialListFixture::serializedDescriptors($credentials);
+
+        foreach ([
+            'excludeCredentials' => $creation,
+            'allowCredentials' => $request,
+        ] as $field => $options) {
+            $payload = json_decode($serializer->serialize($options, 'json'), flags: JSON_THROW_ON_ERROR);
+            static::assertIsArray($payload->{$field});
+            static::assertSame($expected, array_map(get_object_vars(...), $payload->{$field}));
+            static::assertSame($credentials, $options->{$field});
+            static::assertSame(['example'], array_keys(get_object_vars($payload->extensions)));
+            static::assertSame([
+                'setting' => true,
+            ], get_object_vars($payload->extensions->example));
+        }
+    }
+
+    /**
+     * @param array<array-key, PublicKeyCredentialDescriptor> $credentials
+     */
+    #[Test]
+    #[DataProviderExternal(CredentialListFixture::class, 'lists')]
+    public function allAcceptedCredentialsSerializeKeyedDescriptorsAsAnIdList(array $credentials): void
+    {
+        $rp = PublicKeyCredentialRpEntity::create('Example', 'example.com');
+        $user = PublicKeyCredentialUserEntity::create('alice', 'user-handle', 'Alice');
+        $signal = new AllAcceptedCredentials($rp, $user, $credentials);
+
+        $json = $this->getSerializer()->serialize($signal, 'json');
+        $payload = json_decode($json, flags: JSON_THROW_ON_ERROR);
+        static::assertSame(
+            array_column(CredentialListFixture::serializedDescriptors($credentials), 'id'),
+            $payload->allAcceptedCredentialIds,
+        );
+        static::assertSame($credentials, $signal->allAcceptedCredentials);
     }
 
     #[Test]

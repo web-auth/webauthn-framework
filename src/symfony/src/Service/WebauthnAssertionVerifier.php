@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Webauthn\Bundle\Service;
 
 use function assert;
+use Psr\Clock\ClockInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Component\Serializer\SerializerInterface;
@@ -58,8 +59,9 @@ final class WebauthnAssertionVerifier extends AbstractWebauthnVerifier
         private CredentialRecordRepositoryInterface $repository,
         private readonly CeremonyStepManagerFactory $ceremonyStepManagerFactory,
         private readonly string $rpId,
+        ?ClockInterface $clock = null,
     ) {
-        parent::__construct($serializer, $storage);
+        parent::__construct($serializer, $storage, $clock);
     }
 
     /**
@@ -120,6 +122,20 @@ final class WebauthnAssertionVerifier extends AbstractWebauthnVerifier
         $credentialRecord = $this->repository->findOneByCredentialId($publicKeyCredential->rawId)
             ?? throw AuthenticatorResponseVerificationException::create('The credential ID is invalid.');
 
+        if ($this->spcCredential !== null) {
+            $context = $this->spcContext ?? throw AuthenticatorResponseVerificationException::create('Missing SPC context.');
+            $this->spcResult = $this->resolveSpcVerifier($this->configuredFactory())->verifyPayment(
+                $credentialRecord,
+                $this->spcCredential,
+                $options,
+                $request->getHost(),
+                $userEntity?->id,
+                $context,
+            );
+
+            return $this->spcResult->credentialRecord;
+        }
+
         return $this->resolveValidator()
             ->check($credentialRecord, $response, $options, $request->getHost(), $userEntity?->id);
     }
@@ -130,16 +146,7 @@ final class WebauthnAssertionVerifier extends AbstractWebauthnVerifier
             return $this->validator;
         }
 
-        $factory = clone $this->ceremonyStepManagerFactory;
-        if ($this->topOriginValidatorIsOverridden) {
-            $this->topOriginValidatorOverride === null
-                ? $factory->disableTopOriginValidator()
-                : $factory->enableTopOriginValidator($this->topOriginValidatorOverride);
-        }
-        if ($this->counterCheckerOverride !== null) {
-            $factory->setCounterChecker($this->counterCheckerOverride);
-        }
-
+        $factory = $this->configuredFactory();
         $csm = $factory->requestCeremony($this->allowedOriginsOverride, $this->allowSubdomainsOverride);
 
         $scoped = new AuthenticatorAssertionResponseValidator($csm);
@@ -147,6 +154,17 @@ final class WebauthnAssertionVerifier extends AbstractWebauthnVerifier
         $scoped->setEventDispatcher($this->eventDispatcher);
 
         return $scoped;
+    }
+
+    private function configuredFactory(): CeremonyStepManagerFactory
+    {
+        $factory = clone $this->ceremonyStepManagerFactory;
+        $this->applyTopOriginOverride($factory);
+        if ($this->counterCheckerOverride !== null) {
+            $factory->setCounterChecker($this->counterCheckerOverride);
+        }
+
+        return $factory;
     }
 
     private function hasOverrides(): bool

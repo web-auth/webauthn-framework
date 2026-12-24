@@ -69,6 +69,17 @@ final class SoftwareAuthenticator
 
     private const CREDENTIAL_ID_LENGTH_OFFSET = 53;
 
+    public static function none(string $challenge, MapObject $publicKey): string
+    {
+        $credentialId = random_bytes(16);
+        $authData = hash('sha256', self::RP_ID, true)
+            . self::FLAGS_USER_PRESENT_AND_ATTESTED_CREDENTIAL_DATA
+            . pack('N', 0) . str_repeat("\0", 16)
+            . pack('n', strlen($credentialId)) . $credentialId . $publicKey;
+
+        return self::publicKeyCredential($credentialId, self::clientDataJSON($challenge), $authData, 'none', []);
+    }
+
     /**
      * A "packed" full attestation. The statement is signed with $attestationKey, or with a fresh key when none is
      * given. Without $x5c, it carries a self-made attestation certificate for that key; with $x5c, the entries are

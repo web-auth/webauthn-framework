@@ -22,6 +22,7 @@ use Webauthn\Tests\Bundle\Functional\PublicKeyCredentialSourceRepository;
 use Webauthn\Tests\Bundle\Functional\PublicKeyCredentialUserEntityRepository;
 use Webauthn\Tests\Bundle\Functional\User;
 use Webauthn\Tests\Bundle\Functional\WebauthnTestCase;
+use Webauthn\Tests\SpcCeremonyFixture;
 
 /**
  * @internal
@@ -291,5 +292,38 @@ final class RegistrationAreaTest extends WebauthnTestCase
 
         static::assertTrue($client->getRequest()->getSession()->has('_security_main'));
         static::assertTrue($client->getResponse()->headers->has('set-cookie'));
+    }
+
+    #[Test]
+    public function registrationUsesTheConfiguredFormatsInACompoundAttestation(): void
+    {
+        $client = static::createClient();
+        $client->disableReboot();
+        $client->jsonRequest(Request::METHOD_POST, 'https://localhost/api/register/options', [
+            'username' => 'compound-attestation@foo.com',
+            'attestation' => PublicKeyCredentialCreationOptions::ATTESTATION_CONVEYANCE_PREFERENCE_DIRECT,
+        ]);
+        static::assertResponseIsSuccessful();
+        $options = json_decode((string) $client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR);
+        static::assertSame(PublicKeyCredentialCreationOptions::ATTESTATION_CONVEYANCE_PREFERENCE_DIRECT, $options['attestation']);
+
+        $fixture = new SpcCeremonyFixture();
+        $attestation = $fixture->registration(
+            SpcCeremonyFixture::context('https://localhost'),
+            withPayment: null,
+            clientChanges: [
+                'challenge' => $options['challenge'],
+            ],
+            rpId: $options['rp']['id'],
+            compoundStatements: ['packed', 'none'],
+        );
+        $client->jsonRequest(Request::METHOD_POST, 'https://localhost/api/register', $attestation);
+
+        static::assertResponseIsSuccessful();
+        $result = json_decode((string) $client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR);
+        static::assertSame('ok', $result['status']);
+        $record = static::getContainer()->get(PublicKeyCredentialSourceRepository::class)->findOneByCredentialId($fixture->credentialId);
+        static::assertNotNull($record);
+        static::assertSame(Base64UrlSafe::decodeNoPadding($options['user']['id']), $record->userHandle);
     }
 }

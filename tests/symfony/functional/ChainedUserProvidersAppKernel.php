@@ -21,11 +21,11 @@ final class ChainedUserProvidersAppKernel extends AppKernel
 
     public function getCacheDir(): string
     {
-        return sys_get_temp_dir() . '/webauthn-chained-user-providers/cache';
+        return $this->checkoutTemporaryDirectory('chained-user-providers') . '/cache/' . $this->getEnvironment();
     }
 
     public function getLogDir(): string
     {
-        return sys_get_temp_dir() . '/webauthn-chained-user-providers/logs';
+        return $this->checkoutTemporaryDirectory('chained-user-providers') . '/logs';
     }
 }

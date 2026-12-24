@@ -16,11 +16,11 @@ final class LockDownAppKernel extends AppKernel
 
     public function getCacheDir(): string
     {
-        return sys_get_temp_dir() . '/webauthn-lockdown/cache';
+        return $this->checkoutTemporaryDirectory('lockdown') . '/cache/' . $this->getEnvironment();
     }
 
     public function getLogDir(): string
     {
-        return sys_get_temp_dir() . '/webauthn-lockdown/logs';
+        return $this->checkoutTemporaryDirectory('lockdown') . '/logs';
     }
 }

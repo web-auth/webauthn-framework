@@ -85,6 +85,9 @@ final readonly class WebauthnBadgeListener
             );
             $response = $publicKeyCredential->response;
             $data = $this->optionsStorage->get($response->clientDataJSON->challenge);
+            if ($data->getSpcContext() !== null) {
+                return;
+            }
             $publicKeyCredentialRequestOptions = $data->getPublicKeyCredentialOptions();
             $userEntity = $data->getPublicKeyCredentialUserEntity();
         } catch (Throwable) {

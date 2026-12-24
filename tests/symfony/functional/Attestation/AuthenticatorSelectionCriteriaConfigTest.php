@@ -22,6 +22,18 @@ use Webauthn\Tests\Bundle\Functional\PublicKeyCredentialSourceRepository;
 final class AuthenticatorSelectionCriteriaConfigTest extends KernelTestCase
 {
     #[Test]
+    public function theLockdownKernelUsesPathsSpecificToTheCheckout(): void
+    {
+        $kernel = new LockDownAppKernel('test');
+        $otherEnvironment = new LockDownAppKernel('test_other');
+        $directory = sys_get_temp_dir() . '/webauthn-lockdown/' . hash('sha256', $kernel->getProjectDir());
+
+        static::assertSame($directory . '/cache/test', $kernel->getCacheDir());
+        static::assertSame($directory . '/cache/test_other', $otherEnvironment->getCacheDir());
+        static::assertSame($directory . '/logs', $kernel->getLogDir());
+    }
+
+    #[Test]
     #[MaximumDuration(2000)]
     public function configuredUserVerificationShouldBeRespectedWhenRequestBodyIsEmpty(): void
     {
