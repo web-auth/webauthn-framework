@@ -1,7 +1,12 @@
 webauthn:
   options_storage: 'Webauthn\Bundle\Security\Storage\SessionStorage'
-  request_profiles:
-    default:
-      rp_id: 'localhost'
-      challenge_length: 32
-      user_verification: 'required'
+
+services:
+  Webauthn\Bundle\Service\PublicKeyCredentialRequestOptionsFactory:
+    arguments:
+      - default:
+          rp_id: 'localhost'
+          challenge_length: 32
+          timeout: ~
+          user_verification: 'required'
+          extensions: [ ]

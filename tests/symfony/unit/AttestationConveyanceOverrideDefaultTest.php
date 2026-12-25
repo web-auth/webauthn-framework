@@ -7,8 +7,6 @@ namespace Webauthn\Tests\Bundle\Unit;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
-use Symfony\Component\Config\Definition\Processor;
-use Webauthn\Bundle\DependencyInjection\Configuration;
 use Webauthn\Bundle\Policy\ClientOverridePolicy;
 use Webauthn\Bundle\Policy\ClientOverrideRule;
 use Webauthn\PublicKeyCredentialCreationOptions;
@@ -172,8 +170,6 @@ final class AttestationConveyanceOverrideDefaultTest extends TestCase
 
     private static function defaultPolicy(): ClientOverridePolicy
     {
-        $config = (new Processor())->processConfiguration(new Configuration('webauthn'), []);
-
-        return new ClientOverridePolicy($config['client_override_policy']);
+        return BuiltInClientOverridePolicy::create();
     }
 }

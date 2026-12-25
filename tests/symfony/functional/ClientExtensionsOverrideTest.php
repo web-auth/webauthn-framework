@@ -8,7 +8,6 @@ use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
-use Symfony\Component\Config\Definition\Processor;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Serializer\SerializerInterface;
@@ -16,11 +15,11 @@ use Symfony\Component\Validator\Validator\ValidatorInterface;
 use Webauthn\AuthenticationExtensions\AuthenticationExtensions;
 use Webauthn\Bundle\CredentialOptionsBuilder\ProfileBasedCreationOptionsBuilder;
 use Webauthn\Bundle\CredentialOptionsBuilder\ProfileBasedRequestOptionsBuilder;
-use Webauthn\Bundle\DependencyInjection\Configuration;
 use Webauthn\Bundle\Policy\ClientOverridePolicy;
 use Webauthn\Bundle\Service\PublicKeyCredentialCreationOptionsFactory;
 use Webauthn\Bundle\Service\PublicKeyCredentialRequestOptionsFactory;
 use Webauthn\PublicKeyCredentialUserEntity;
+use Webauthn\Tests\Bundle\Unit\BuiltInClientOverridePolicy;
 
 /**
  * Under the bundle's default client override policy, the client may add extensions to the options of a profile but
@@ -259,8 +258,6 @@ final class ClientExtensionsOverrideTest extends KernelTestCase
 
     private static function defaultPolicy(): ClientOverridePolicy
     {
-        $config = (new Processor())->processConfiguration(new Configuration('webauthn'), []);
-
-        return new ClientOverridePolicy($config['client_override_policy']);
+        return BuiltInClientOverridePolicy::create();
     }
 }

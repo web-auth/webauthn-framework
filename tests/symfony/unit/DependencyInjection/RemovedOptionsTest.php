@@ -27,31 +27,37 @@ final class RemovedOptionsTest extends TestCase
      */
     public static function removedBundleOptions(): iterable
     {
-        yield 'rp.name of a creation profile' => [
+        yield 'the creation profiles' => [
             [
                 'creation_profiles' => [
                     'default' => [
                         'rp' => [
                             'id' => 'example.com',
-                            'name' => 'My Application',
                         ],
                     ],
                 ],
             ],
-            'Unrecognized option "name" under "webauthn.creation_profiles.default.rp"',
+            'Unrecognized option "creation_profiles" under "webauthn"',
         ];
-        yield 'rp.icon of a creation profile' => [
+        yield 'the request profiles' => [
             [
-                'creation_profiles' => [
+                'request_profiles' => [
                     'default' => [
-                        'rp' => [
-                            'id' => 'example.com',
-                            'icon' => 'https://example.com/icon.png',
-                        ],
+                        'rp_id' => 'example.com',
                     ],
                 ],
             ],
-            'Unrecognized option "icon" under "webauthn.creation_profiles.default.rp"',
+            'Unrecognized option "request_profiles" under "webauthn"',
+        ];
+        yield 'the client override policy' => [
+            [
+                'client_override_policy' => [
+                    'extensions' => [
+                        'enabled' => false,
+                    ],
+                ],
+            ],
+            'Unrecognized option "client_override_policy" under "webauthn"',
         ];
         yield 'the controllers section' => [
             [
@@ -96,25 +102,46 @@ final class RemovedOptionsTest extends TestCase
         static::assertFalse(class_exists($class));
     }
 
-    #[Test]
-    public function aCreationProfileWithTheRelyingPartyIdOnlyIsAccepted(): void
+    /**
+     * @return iterable<string, array{array<string, mixed>, string}>
+     */
+    public static function removedFirewallOptions(): iterable
     {
-        $config = (new Processor())->processConfiguration(new Configuration('webauthn'), [
+        yield 'the profile of the authentication' => [
             [
-                'creation_profiles' => [
-                    'default' => [
-                        'rp' => [
-                            'id' => 'example.com',
-                        ],
-                    ],
+                'authentication' => [
+                    'profile' => 'default',
                 ],
             ],
-        ]);
+            'Unrecognized option "profile" under "webauthn.authentication"',
+        ];
+        yield 'the profile of the registration' => [
+            [
+                'registration' => [
+                    'profile' => 'default',
+                ],
+            ],
+            'Unrecognized option "profile" under "webauthn.registration"',
+        ];
+    }
 
-        static::assertIsArray($config['creation_profiles']);
-        static::assertSame([
-            'id' => 'example.com',
-        ], $config['creation_profiles']['default']['rp']);
+    /**
+     * The firewall had a "profile" node naming one of the profiles of the bundle, removed in 6.0.0 with them. Its
+     * built-in options builders use the values of the former "default" profile; "options_builder" names another one.
+     *
+     * @param array<string, mixed> $config
+     */
+    #[Test]
+    #[DataProvider('removedFirewallOptions')]
+    public function aRemovedFirewallOptionIsRefused(array $config, string $expectedMessage): void
+    {
+        $treeBuilder = new TreeBuilder('webauthn');
+        (new WebauthnFactory(new WebauthnServicesFactory()))->addConfiguration($treeBuilder->getRootNode());
+
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessage($expectedMessage);
+
+        (new Processor())->process($treeBuilder->buildTree(), [$config]);
     }
 
     #[Test]

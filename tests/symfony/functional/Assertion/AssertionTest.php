@@ -97,7 +97,7 @@ final class AssertionTest extends WebauthnTestCase
         $factory = self::getContainer()->get(PublicKeyCredentialRequestOptionsFactory::class);
         $options = $factory->create('default', $allowedCredentials);
         static::assertNull($options->timeout);
-        static::assertSame('localhost', $options->rpId);
+        static::assertNull($options->rpId);
         static::assertSame($allowedCredentials, $options->allowCredentials);
         static::assertSame('preferred', $options->userVerification);
         static::assertInstanceOf(AuthenticationExtensions::class, $options->extensions);
