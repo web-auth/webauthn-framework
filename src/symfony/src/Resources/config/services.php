@@ -16,15 +16,11 @@ use Webauthn\AuthenticationExtensions\ExtensionOutputCheckerHandler;
 use Webauthn\AuthenticationExtensions\PaymentExtensionOutputChecker;
 use Webauthn\AuthenticatorAssertionResponseValidator;
 use Webauthn\AuthenticatorAttestationResponseValidator;
-use Webauthn\AuthenticatorSelectionCriteria;
-use Webauthn\Bundle\Policy\ClientOverridePolicy;
 use Webauthn\Bundle\Repository\DummyPublicKeyCredentialSourceRepository;
 use Webauthn\Bundle\Repository\DummyPublicKeyCredentialUserEntityRepository;
 use Webauthn\Bundle\Routing\Loader;
 use Webauthn\Bundle\Service\DefaultFailureHandler;
 use Webauthn\Bundle\Service\DefaultSuccessHandler;
-use Webauthn\Bundle\Service\PublicKeyCredentialCreationOptionsFactory;
-use Webauthn\Bundle\Service\PublicKeyCredentialRequestOptionsFactory;
 use Webauthn\Bundle\Service\WebauthnOptionsResponse;
 use Webauthn\Bundle\Service\WebauthnResponseVerifier;
 use Webauthn\Bundle\Service\WebauthnSignalFactory;
@@ -65,7 +61,6 @@ use Webauthn\Denormalizer\SignalUnknownCredentialDenormalizer;
 use Webauthn\Denormalizer\UrlNormalizer;
 use Webauthn\Denormalizer\VerificationMethodANDCombinationsDenormalizer;
 use Webauthn\Denormalizer\WebauthnSerializerFactory;
-use Webauthn\PublicKeyCredentialCreationOptions;
 use Webauthn\SimpleFakeCredentialGenerator;
 use Webauthn\UsernameNormalizer;
 
@@ -126,41 +121,6 @@ return static function (ContainerConfigurator $container): void {
         ->class(AuthenticatorAssertionResponseValidator::class)
         ->args([service('webauthn.ceremony_step_manager.request')])
         ->public();
-    $service
-        ->set(PublicKeyCredentialCreationOptionsFactory::class)
-        ->args([[
-            'default' => [
-                'rp' => [
-                    'id' => null,
-                ],
-                'challenge_length' => 32,
-                'timeout' => null,
-                'authenticator_selection_criteria' => [
-                    'authenticator_attachment' => AuthenticatorSelectionCriteria::AUTHENTICATOR_ATTACHMENT_NO_PREFERENCE,
-                    'require_resident_key' => false,
-                    'user_verification' => AuthenticatorSelectionCriteria::USER_VERIFICATION_REQUIREMENT_PREFERRED,
-                    'resident_key' => AuthenticatorSelectionCriteria::RESIDENT_KEY_REQUIREMENT_PREFERRED,
-                ],
-                'extensions' => [],
-                'public_key_credential_parameters' => [],
-                'attestation_conveyance' => PublicKeyCredentialCreationOptions::ATTESTATION_CONVEYANCE_PREFERENCE_NONE,
-                'conditional_create' => false,
-            ],
-        ], service('request_stack')->nullOnInvalid()])
-        ->public();
-    $service
-        ->set(PublicKeyCredentialRequestOptionsFactory::class)
-        ->args([[
-            'default' => [
-                'rp_id' => null,
-                'challenge_length' => 32,
-                'timeout' => null,
-                'user_verification' => AuthenticatorSelectionCriteria::USER_VERIFICATION_REQUIREMENT_PREFERRED,
-                'extensions' => [],
-            ],
-        ]])
-        ->public();
-
     $service->set(ExtensionOutputCheckerHandler::class);
     $service->set(PaymentExtensionOutputChecker::class);
 
@@ -366,37 +326,5 @@ return static function (ContainerConfigurator $container): void {
         )
         ->arg('$ceremonyOriginPinning', param('webauthn.ceremony_origin_pinning'))
         ->arg('$clock', service('webauthn.clock'))
-        ->public();
-
-    $service
-        ->set(ClientOverridePolicy::class)
-        ->args([[
-            'authenticator_attachment' => [
-                'enabled' => true,
-                'allowed_values' => [
-                    AuthenticatorSelectionCriteria::AUTHENTICATOR_ATTACHMENT_PLATFORM,
-                    AuthenticatorSelectionCriteria::AUTHENTICATOR_ATTACHMENT_CROSS_PLATFORM,
-                ],
-            ],
-            'resident_key' => [
-                'enabled' => true,
-                'allowed_values' => [
-                    AuthenticatorSelectionCriteria::RESIDENT_KEY_REQUIREMENT_REQUIRED,
-                    AuthenticatorSelectionCriteria::RESIDENT_KEY_REQUIREMENT_PREFERRED,
-                    AuthenticatorSelectionCriteria::RESIDENT_KEY_REQUIREMENT_DISCOURAGED,
-                ],
-            ],
-            'attestation_conveyance' => [
-                'enabled' => true,
-                'allowed_values' => [
-                    PublicKeyCredentialCreationOptions::ATTESTATION_CONVEYANCE_PREFERENCE_INDIRECT,
-                    PublicKeyCredentialCreationOptions::ATTESTATION_CONVEYANCE_PREFERENCE_DIRECT,
-                    PublicKeyCredentialCreationOptions::ATTESTATION_CONVEYANCE_PREFERENCE_ENTERPRISE,
-                ],
-            ],
-            'extensions' => [
-                'enabled' => true,
-            ],
-        ]])
         ->public();
 };
