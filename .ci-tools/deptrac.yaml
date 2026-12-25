@@ -6,10 +6,6 @@ deptrac:
       collectors:
         - type: 'directory'
           value: '../src/webauthn/.*'
-    - name: 'UX'
-      collectors:
-        - type: 'directory'
-          value: '../src/stimulus/.*'
     - name: 'SymfonyBundle'
       collectors:
         - type: 'directory'
@@ -33,8 +29,6 @@ deptrac:
         - { type: classLike, value: '^Doctrine\\' }
   ruleset:
     MetadataService:
-      - 'Vendors'
-    UX:
       - 'Vendors'
     Webauthn:
       - 'Vendors'
