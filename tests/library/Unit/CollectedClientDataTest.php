@@ -256,6 +256,30 @@ final class CollectedClientDataTest extends TestCase
     }
 
     /**
+     * @return iterable<string, array{string}>
+     */
+    public static function challengesThatAreNotBase64UrlWithoutPadding(): iterable
+    {
+        yield 'padded' => ['AAA='];
+        yield 'character outside the alphabet' => ['A$$$'];
+        yield 'last character that completes no byte' => ['A'];
+    }
+
+    #[Test]
+    #[DataProvider('challengesThatAreNotBase64UrlWithoutPadding')]
+    public function aChallengeThatIsNotBase64UrlWithoutPaddingIsRejected(string $challenge): void
+    {
+        $this->expectException(InvalidDataException::class);
+        $this->expectExceptionMessage('Invalid parameter "challenge". Shall be base64url encoded without padding.');
+
+        CollectedClientData::create('raw_data', [
+            'type' => 'type',
+            'origin' => 'origin',
+            'challenge' => $challenge,
+        ]);
+    }
+
+    /**
      * @return array<string, mixed>
      */
     private static function clientDataWithTokenBinding(mixed $tokenBinding): array
