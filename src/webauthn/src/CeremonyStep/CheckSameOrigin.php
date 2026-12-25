@@ -19,9 +19,6 @@ use Webauthn\PublicKeyCredentialRequestOptions;
  * allowed origins. The port is not compared, because the verifiers receive the host of the request without its port.
  * An origin without a host, such as the facet of a native application, is refused: such origins need allowed origins.
  *
- * 6.0.0 uses this step when no allowed origin is set. In 5.x, CheckOrigin still checks those ceremonies, and triggers a
- * deprecation for the origins this step refuses.
- *
  * @see https://www.w3.org/TR/webauthn-3/#sctn-validating-origin
  */
 final readonly class CheckSameOrigin implements CeremonyStep
