@@ -8,19 +8,18 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use Psr\EventDispatcher\EventDispatcherInterface;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
-use Symfony\Component\Config\Definition\Processor;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Serializer\SerializerInterface;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 use Webauthn\AuthenticatorSelectionCriteria;
 use Webauthn\Bundle\CredentialOptionsBuilder\ProfileBasedCreationOptionsBuilder;
-use Webauthn\Bundle\DependencyInjection\Configuration;
 use Webauthn\Bundle\Event\PublicKeyCredentialCreationOptionsCreatedEvent;
 use Webauthn\Bundle\Policy\ClientOverridePolicy;
 use Webauthn\Bundle\Service\PublicKeyCredentialCreationOptionsFactory;
 use Webauthn\PublicKeyCredentialCreationOptions;
 use Webauthn\PublicKeyCredentialUserEntity;
 use Webauthn\Tests\Bundle\Functional\PublicKeyCredentialSourceRepository;
+use Webauthn\Tests\Bundle\Unit\BuiltInClientOverridePolicy;
 
 /**
  * A client that overrides one member of the authenticator selection criteria of a creation profile only changes that
@@ -278,8 +277,6 @@ final class AuthenticatorSelectionOverrideTest extends KernelTestCase
 
     private static function defaultPolicy(): ClientOverridePolicy
     {
-        $config = (new Processor())->processConfiguration(new Configuration('webauthn'), []);
-
-        return new ClientOverridePolicy($config['client_override_policy']);
+        return BuiltInClientOverridePolicy::create();
     }
 }

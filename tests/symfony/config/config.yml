@@ -127,23 +127,6 @@ webauthn:
       - 'https://bar.acme'
       - 'https://webauthn.spomky-labs.com'
       - 'https://spomky-webauthn.herokuapp.com'
-  creation_profiles:
-    default:
-      rp:
-        id: 'localhost'
-      challenge_length: 32
-      authenticator_selection_criteria:
-        authenticator_attachment: !php/const Webauthn\AuthenticatorSelectionCriteria::AUTHENTICATOR_ATTACHMENT_NO_PREFERENCE
-        require_resident_key: false
-        user_verification: !php/const Webauthn\AuthenticatorSelectionCriteria::USER_VERIFICATION_REQUIREMENT_PREFERRED
-        resident_key: !php/const Webauthn\AuthenticatorSelectionCriteria::RESIDENT_KEY_REQUIREMENT_REQUIRED
-      extensions: [ ]
-      attestation_conveyance: !php/const Webauthn\PublicKeyCredentialCreationOptions::ATTESTATION_CONVEYANCE_PREFERENCE_NONE
-  request_profiles:
-    default:
-      rp_id: 'localhost'
-      challenge_length: 32
-      user_verification: !php/const Webauthn\AuthenticatorSelectionCriteria::USER_VERIFICATION_REQUIREMENT_PREFERRED
   metadata:
     enabled: true
     mds_repository: 'Webauthn\Tests\Bundle\Functional\MetadataStatementRepository'

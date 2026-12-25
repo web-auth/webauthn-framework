@@ -85,6 +85,14 @@ final readonly class WebauthnFactory implements FirewallListenerFactoryInterface
 
     private const PRIORITY = 0;
 
+    /**
+     * The profile the built-in options builders of the firewall read from the options factories. The profile sections
+     * and the "profile" node of the firewall are removed in 6.0.0: the factories only hold the values of the former
+     * "default" profile, whose RP ID is the host of the request. A firewall that needs other values names its own
+     * builder with "options_builder".
+     */
+    private const BUILT_IN_PROFILE = 'default';
+
     public function __construct(
         private WebauthnServicesFactory $servicesFactory,
     ) {
@@ -122,9 +130,6 @@ final readonly class WebauthnFactory implements FirewallListenerFactoryInterface
             ->arrayNode('authentication')
             ->canBeDisabled()
             ->children()
-            ->scalarNode('profile')
-            ->defaultValue('default')
-            ->end()
             ->scalarNode('options_builder')
             ->defaultNull()
             ->end()
@@ -158,9 +163,6 @@ final readonly class WebauthnFactory implements FirewallListenerFactoryInterface
             ->children()
             ->booleanNode('hide_existing_credentials')
             ->defaultTrue()
-            ->end()
-            ->scalarNode('profile')
-            ->defaultValue('default')
             ->end()
             ->scalarNode('options_builder')
             ->defaultNull()
@@ -196,7 +198,7 @@ final readonly class WebauthnFactory implements FirewallListenerFactoryInterface
     /**
      * Creates the authenticator service(s) for the provided configuration.
      *
-     * @param array{success_handler: string, failure_handler: string, authentication: array{enabled: bool, profile: string, options_builder: string|null, options_handler: string, routes: array{host: string|null, options_method: string, options_path: string, result_method: string, result_path: string|null}}, registration: array{enabled: bool, profile: string, options_builder: string|null, options_handler: string, hide_existing_credentials: bool, routes: array{host: string|null, options_method: string, options_path: string, result_method: string, result_path: string|null}}} $config
+     * @param array{success_handler: string, failure_handler: string, authentication: array{enabled: bool, options_builder: string|null, options_handler: string, routes: array{host: string|null, options_method: string, options_path: string, result_method: string, result_path: string|null}}, registration: array{enabled: bool, options_builder: string|null, options_handler: string, hide_existing_credentials: bool, routes: array{host: string|null, options_method: string, options_path: string, result_method: string, result_path: string|null}}} $config
      * @return string The authenticator service ID to be used by the firewall
      */
     public function createAuthenticator(
@@ -268,7 +270,7 @@ final readonly class WebauthnFactory implements FirewallListenerFactoryInterface
     }
 
     /**
-     * @param array{failure_handler: string, authentication: array{enabled: bool, profile: string, options_builder: string|null, options_handler: string, routes: array{host: string|null, options_method: string, options_path: string, result_method: string, result_path: string|null}}} $config
+     * @param array{failure_handler: string, authentication: array{enabled: bool, options_builder: string|null, options_handler: string, routes: array{host: string|null, options_method: string, options_path: string, result_method: string, result_path: string|null}}} $config
      */
     private function createAssertionControllersAndRoutes(
         ContainerBuilder $container,
@@ -303,7 +305,7 @@ final readonly class WebauthnFactory implements FirewallListenerFactoryInterface
     }
 
     /**
-     * @param array{failure_handler: string, registration: array{enabled: bool, profile: string, options_builder: string|null, options_handler: string, hide_existing_credentials: bool, routes: array{host: string|null, options_method: string, options_path: string, result_method: string, result_path: string|null}}} $config
+     * @param array{failure_handler: string, registration: array{enabled: bool, options_builder: string|null, options_handler: string, hide_existing_credentials: bool, routes: array{host: string|null, options_method: string, options_path: string, result_method: string, result_path: string|null}}} $config
      */
     private function createAttestationControllersAndRoutes(
         ContainerBuilder $container,
@@ -449,7 +451,7 @@ final readonly class WebauthnFactory implements FirewallListenerFactoryInterface
     }
 
     /**
-     * @param array{options_builder: string|null, profile: string} $config
+     * @param array{options_builder: string|null} $config
      */
     private function getAssertionOptionsBuilderId(
         ContainerBuilder $container,
@@ -468,7 +470,7 @@ final readonly class WebauthnFactory implements FirewallListenerFactoryInterface
                 new Reference(PublicKeyCredentialUserEntityRepositoryInterface::class),
                 new Reference(CredentialRecordRepositoryInterface::class),
                 new Reference(PublicKeyCredentialRequestOptionsFactory::class),
-                $config['profile'],
+                self::BUILT_IN_PROFILE,
                 new Reference(FakeCredentialGenerator::class, ContainerInterface::NULL_ON_INVALID_REFERENCE),
                 new Reference(ClientOverridePolicy::class),
             ]);
@@ -478,7 +480,7 @@ final readonly class WebauthnFactory implements FirewallListenerFactoryInterface
     }
 
     /**
-     * @param array{options_builder: string|null, profile: string} $config
+     * @param array{options_builder: string|null} $config
      */
     private function getAttestationOptionsBuilderId(
         ContainerBuilder $container,
@@ -496,7 +498,7 @@ final readonly class WebauthnFactory implements FirewallListenerFactoryInterface
                 new Reference(ValidatorInterface::class),
                 new Reference(CredentialRecordRepositoryInterface::class),
                 new Reference(PublicKeyCredentialCreationOptionsFactory::class),
-                $config['profile'],
+                self::BUILT_IN_PROFILE,
                 new Reference(ClientOverridePolicy::class),
             ]);
         $container->setDefinition($optionsBuilderId, $optionsBuilder);

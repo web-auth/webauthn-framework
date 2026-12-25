@@ -54,7 +54,7 @@ final class WebauthnExtension extends Extension implements PrependExtensionInter
     public function load(array $configs, ContainerBuilder $container): void
     {
         $processor = new Processor();
-        /** @var array{options_storage: string, ceremony_origin_pinning: bool, related_origins: array{origins: array<string>, public_suffix_resolver: string|null, label_limit_check: bool}, event_dispatcher: string, clock: string, top_origin_validator: string|null, http_client: string, logger: string, fake_credential_generator: string, credential_repository: string, user_repository: string, counter_checker: string, metadata: array{enabled: bool, mds_repository: string, status_report_repository: string, certificate_chain_checker: string, require_statement: bool, enterprise_attestation_trust_anchors: array<string>}, creation_profiles: array<string, mixed>, request_profiles: array<string, mixed>, client_override_policy: array<string, mixed>, passkey_endpoints: array{enabled: bool, enroll: string|array<string, mixed>|null, manage: string|array<string, mixed>|null, prf_usage_details: string|array<string, mixed>|null}} $config */
+        /** @var array{options_storage: string, ceremony_origin_pinning: bool, related_origins: array{origins: array<string>, public_suffix_resolver: string|null, label_limit_check: bool}, event_dispatcher: string, clock: string, top_origin_validator: string|null, http_client: string, logger: string, fake_credential_generator: string, credential_repository: string, user_repository: string, counter_checker: string, metadata: array{enabled: bool, mds_repository: string, status_report_repository: string, certificate_chain_checker: string, require_statement: bool, enterprise_attestation_trust_anchors: array<string>}, passkey_endpoints: array{enabled: bool, enroll: string|array<string, mixed>|null, manage: string|array<string, mixed>|null, prf_usage_details: string|array<string, mixed>|null}} $config */
         $config = $processor->processConfiguration($this->getConfiguration($configs, $container), $configs);
 
         $container->registerForAutoconfiguration(AttestationStatementSupport::class)->addTag(
@@ -70,7 +70,6 @@ final class WebauthnExtension extends Extension implements PrependExtensionInter
         $container->registerForAutoconfiguration(Algorithm::class)->addTag(CoseAlgorithmCompilerPass::TAG);
         $container->setAlias(OptionsStorage::class, $config['options_storage']);
 
-        // @deprecated Will be removed in 6.0.0
         $container->setParameter('webauthn.ceremony_origin_pinning', $config['ceremony_origin_pinning']);
         $container->setParameter('webauthn.related_origins.origins', $config['related_origins']['origins']);
         $container->setParameter(
@@ -96,10 +95,6 @@ final class WebauthnExtension extends Extension implements PrependExtensionInter
 
         $loader = new PhpFileLoader($container, new FileLocator(__DIR__ . '/../Resources/config/'));
         $this->loadMetadataServices($container, $loader, $config['metadata']);
-
-        $container->setParameter('webauthn.creation_profiles', $config['creation_profiles']);
-        $container->setParameter('webauthn.request_profiles', $config['request_profiles']);
-        $container->setParameter('webauthn.client_override_policy', $config['client_override_policy']);
 
         $this->loadPasskeyEndpointsConfig($container, $config['passkey_endpoints']);
 

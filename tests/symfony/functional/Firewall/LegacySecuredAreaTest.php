@@ -54,7 +54,7 @@ final class LegacySecuredAreaTest extends WebauthnTestCase
         static::assertResponseIsSuccessful();
         $json = json_decode($client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR);
         static::assertArrayHasKey('challenge', $json);
-        static::assertArrayHasKey('rpId', $json);
+        static::assertArrayNotHasKey('rpId', $json);
         static::assertArrayHasKey('userVerification', $json);
         static::assertArrayHasKey('allowCredentials', $json);
         static::assertArrayNotHasKey('timeout', $json);
