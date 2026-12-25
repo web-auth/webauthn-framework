@@ -7,7 +7,6 @@ namespace Webauthn\AuthenticationExtensions;
 use function array_key_exists;
 use function count;
 use ParagonIE\ConstantTime\Base64UrlSafe;
-use function trigger_deprecation;
 use Webauthn\Exception\AuthenticationExtensionException;
 
 /**
@@ -149,24 +148,6 @@ final class PseudoRandomFunctionInputExtensionBuilder
     public function requiresMultipleCredentialEvaluation(): bool
     {
         return count($this->values['evalByCredential'] ?? []) > 1;
-    }
-
-    /**
-     * @deprecated since 5.4, use {@see self::requiresMultipleCredentialEvaluation()} instead. The `prf` extension is
-     *             abstract over the authenticator implementation, so naming the CTAP `hmac-secret-mc` extension in this
-     *             API was inaccurate. Will be removed in 6.0.
-     */
-    public function requiresHmacSecretMc(): bool
-    {
-        trigger_deprecation(
-            'web-auth/webauthn-lib',
-            '5.4',
-            'The method "%s::requiresHmacSecretMc()" is deprecated and will be removed in 6.0. Please use "%s::requiresMultipleCredentialEvaluation()" instead.',
-            self::class,
-            self::class
-        );
-
-        return $this->requiresMultipleCredentialEvaluation();
     }
 
     /**

@@ -36,7 +36,6 @@ final class PublicKeyCredentialRpEntityDenormalizer implements NormalizerInterfa
             [
                 'id' => $object->id,
                 'name' => $name === '' ? $object->id : $name,
-                'icon' => $object->icon,
             ],
             static fn (?string $value): bool => ($value !== null && $value !== ''),
         );

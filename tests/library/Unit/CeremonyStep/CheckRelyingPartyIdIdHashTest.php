@@ -37,11 +37,15 @@ final class CheckRelyingPartyIdIdHashTest extends TestCase
             $extensions['appid'] = true;
         }
 
-        $clientData = CollectedClientData::createFormJson(Base64UrlSafe::encodeUnpadded(json_encode([
+        $clientDataFields = [
             'type' => 'webauthn.get',
             'challenge' => Base64UrlSafe::encodeUnpadded($options->challenge),
             'origin' => SpcCeremonyFixture::ORIGIN,
-        ], JSON_THROW_ON_ERROR)));
+        ];
+        $clientData = CollectedClientData::create(
+            json_encode($clientDataFields, JSON_THROW_ON_ERROR),
+            $clientDataFields
+        );
         $strict = new CheckRelyingPartyIdIdHash(allowLegacyFacets: false);
         $strict->process(
             $record,

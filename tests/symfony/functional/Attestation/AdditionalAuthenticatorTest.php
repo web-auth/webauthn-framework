@@ -184,7 +184,6 @@ final class AdditionalAuthenticatorTest extends WebauthnTestCase
                 ->id,
             $publicKeyCredentialCreationOptions->user
                 ->displayName,
-            null,
             ['ROLE_ADMIN', 'ROLE_USER']
         );
 
