@@ -21,21 +21,19 @@ final class PublicKeyCredentialRpEntityDenormalizer implements NormalizerInterfa
     }
 
     /**
-     * Per W3C IDL, `PublicKeyCredentialEntity.name` is required. `PublicKeyCredentialRpEntity::$name` is deprecated
-     * and removed in 6.0.0, so the name is defaulted to the Relying Party ID when it is left empty: the payload stays
-     * well-formed for the clients that refuse to start a ceremony without it, and callers no longer have to set the
-     * deprecated field themselves.
+     * Per W3C IDL, `PublicKeyCredentialEntity.name` is required, although WebAuthn Level 3 (section 5.4.1) deprecates
+     * it. The entity carries no name since 6.0.0, so the name is the Relying Party ID: the payload stays well-formed
+     * for the clients that refuse to start a ceremony without it.
      *
      * @return array<string, mixed>
      */
     public function normalize(mixed $object, ?string $format = null, array $context = []): ?array
     {
         assert($object instanceof PublicKeyCredentialRpEntity);
-        $name = $object->name;
         $data = array_filter(
             [
                 'id' => $object->id,
-                'name' => $name === '' ? $object->id : $name,
+                'name' => $object->id,
             ],
             static fn (?string $value): bool => ($value !== null && $value !== ''),
         );

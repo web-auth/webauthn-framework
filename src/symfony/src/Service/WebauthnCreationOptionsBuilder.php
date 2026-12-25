@@ -34,6 +34,9 @@ use Webauthn\PublicKeyCredentialUserEntity;
  * Required pieces (`rpId` and either a `PublicKeyCredentialUserEntity` or a
  * {@see UserEntityGuesser}) are passed straight to the constructor by the
  * factory; everything else is optional and has a sensible default.
+ *
+ * The Relying Party entity carries the RP ID only since 6.0.0, and its serialized name is that RP ID: the builder no
+ * longer offers withRpName(), which set the name that 5.3.0 deprecated.
  */
 final class WebauthnCreationOptionsBuilder extends AbstractWebauthnOptionsBuilder
 {
@@ -49,8 +52,6 @@ final class WebauthnCreationOptionsBuilder extends AbstractWebauthnOptionsBuilde
     private ?string $mediation = null;
 
     private bool $hideExistingCredentials = false;
-
-    private ?string $rpName = null;
 
     public function __construct(
         OptionsStorage $storage,
@@ -69,22 +70,6 @@ final class WebauthnCreationOptionsBuilder extends AbstractWebauthnOptionsBuilde
     {
         $clone = clone $this;
         $clone->authenticatorSelection = $authenticatorSelection;
-
-        return $clone;
-    }
-
-    /**
-     * Override the human-palatable Relying Party name advertised to the user
-     * agent during the creation ceremony. Defaults to the `rpId` passed to
-     * {@see WebauthnOptionsResponse::forCreation()}: per W3C IDL
-     * `PublicKeyCredentialEntity.name` is required, and SimpleWebAuthn's
-     * browser bindings refuse to register when it is missing, even though
-     * recent Chrome / Firefox builds tolerate the absence.
-     */
-    public function withRpName(string $rpName): static
-    {
-        $clone = clone $this;
-        $clone->rpName = $rpName;
 
         return $clone;
     }
@@ -167,7 +152,7 @@ final class WebauthnCreationOptionsBuilder extends AbstractWebauthnOptionsBuilde
         }
 
         return PublicKeyCredentialCreationOptions::create(
-            rp: PublicKeyCredentialRpEntity::create($this->rpName ?? $this->rpId, $this->rpId),
+            rp: PublicKeyCredentialRpEntity::create($this->rpId),
             user: $userEntity,
             challenge: random_bytes($this->challengeLength),
             pubKeyCredParams: $this->pubKeyCredParams,
