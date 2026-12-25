@@ -5,11 +5,12 @@ declare(strict_types=1);
 namespace Webauthn\Tests\Unit;
 
 use const E_USER_DEPRECATED;
-use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use function property_exists;
 use ReflectionProperty;
 use Symfony\Component\Serializer\Normalizer\AbstractObjectNormalizer;
+use Webauthn\Exception\InvalidDataException;
 use Webauthn\PublicKeyCredentialEntity;
 use Webauthn\PublicKeyCredentialRpEntity;
 use Webauthn\PublicKeyCredentialUserEntity;
@@ -43,7 +44,7 @@ final class EntityTest extends AbstractTestCase
     public function publicKeyCredentialRpEntityCanBeSerializedAndDeserialized(): void
     {
         // Given
-        $rp = PublicKeyCredentialRpEntity::create('', 'id');
+        $rp = PublicKeyCredentialRpEntity::create('id');
 
         // When
         $serialized = $this->getSerializer()
@@ -52,26 +53,24 @@ final class EntityTest extends AbstractTestCase
             ]);
 
         // Then
-        static::assertSame('', $rp->name);
         static::assertSame('id', $rp->id);
         static::assertSame('{"id":"id","name":"id"}', $serialized);
     }
 
     #[Test]
-    #[Group('legacy')]
-    public function theSerializedRelyingPartyNameIsPreservedWhenItIsSet(): void
+    public function aDeserializedRelyingPartyIsSerializedBackWithItsRpIdAsName(): void
     {
         // Given
-        $rp = $this->createRelyingPartyEntityWithName('My Application', 'id');
+        $json = '{"id":"id","name":"My Application"}';
 
         // When
-        $serialized = $this->getSerializer()
-            ->serialize($rp, 'json', [
-                AbstractObjectNormalizer::SKIP_NULL_VALUES => true,
-            ]);
+        $rp = $this->getSerializer()
+            ->deserialize($json, PublicKeyCredentialRpEntity::class, 'json');
 
         // Then
-        static::assertSame('{"id":"id","name":"My Application"}', $serialized);
+        static::assertInstanceOf(PublicKeyCredentialRpEntity::class, $rp);
+        static::assertSame('id', $rp->id);
+        static::assertSame('{"id":"id","name":"id"}', $this->getSerializer()->serialize($rp, 'json'));
     }
 
     #[Test]
@@ -114,19 +113,10 @@ final class EntityTest extends AbstractTestCase
     }
 
     #[Test]
-    public function theRelyingPartyEntityNameIsDeprecated(): void
+    public function theRelyingPartyEntityHasNoName(): void
     {
-        // Given
-        $property = new ReflectionProperty(PublicKeyCredentialRpEntity::class, 'name');
-
-        // When
-        $docComment = $property->getDocComment();
-
         // Then
-        static::assertSame(PublicKeyCredentialRpEntity::class, $property->getDeclaringClass()->getName());
-        static::assertIsString($docComment);
-        static::assertStringContainsString('@deprecated', $docComment);
-        static::assertStringNotContainsString('PublicKeyCredentialUserEntity', $docComment);
+        static::assertFalse(property_exists(PublicKeyCredentialRpEntity::class, 'name'));
     }
 
     #[Test]
@@ -146,44 +136,64 @@ final class EntityTest extends AbstractTestCase
     }
 
     #[Test]
-    public function theRelyingPartyEntityWithoutNameDoesNotTriggerAnyDeprecation(): void
+    public function theRelyingPartyEntityDoesNotTriggerAnyDeprecation(): void
     {
         // Given
         $messages = $this->collectDeprecations(
-            static fn (): PublicKeyCredentialRpEntity => PublicKeyCredentialRpEntity::create('', 'id')
+            static fn (): PublicKeyCredentialRpEntity => PublicKeyCredentialRpEntity::create('id')
         );
 
         // Then
         static::assertSame([], $messages);
     }
 
-    #[Test]
-    #[Group('legacy')]
-    public function theRelyingPartyEntityWithANameTriggersASingleDeprecation(): void
+    /**
+     * @return iterable<string, array{callable(): PublicKeyCredentialRpEntity}>
+     */
+    public static function relyingPartiesBuiltAsIn5x(): iterable
     {
-        // Given
-        $messages = $this->collectDeprecations(
-            static fn (): PublicKeyCredentialRpEntity => PublicKeyCredentialRpEntity::create('name', 'id')
-        );
-
-        // Then
-        static::assertCount(1, $messages);
-        static::assertStringContainsString(
-            'The serialized options default rp.name to the Relying Party ID',
-            $messages[0]
-        );
-        static::assertStringNotContainsString('PublicKeyCredentialUserEntity', $messages[0]);
+        yield 'create() with an empty name' => [
+            static fn (): PublicKeyCredentialRpEntity => PublicKeyCredentialRpEntity::create('', 'id'),
+        ];
+        yield 'create() with a name' => [
+            static fn (): PublicKeyCredentialRpEntity => PublicKeyCredentialRpEntity::create('My Application', 'id'),
+        ];
+        yield 'the constructor with an empty name' => [
+            static fn (): PublicKeyCredentialRpEntity => new PublicKeyCredentialRpEntity('', 'id'),
+        ];
+        yield 'the constructor with a name' => [
+            static fn (): PublicKeyCredentialRpEntity => new PublicKeyCredentialRpEntity('My Application', 'id'),
+        ];
     }
 
-    private function createRelyingPartyEntityWithName(string $name, ?string $id): PublicKeyCredentialRpEntity
+    /**
+     * @param callable(): PublicKeyCredentialRpEntity $factory
+     */
+    #[Test]
+    #[DataProvider('relyingPartiesBuiltAsIn5x')]
+    public function aRelyingPartyBuiltAsIn5xIsRefused(callable $factory): void
     {
-        set_error_handler(static fn (): bool => true, E_USER_DEPRECATED);
+        // Then
+        $this->expectException(InvalidDataException::class);
+        $this->expectExceptionMessage(
+            'Since 6.0.0, PublicKeyCredentialRpEntity takes the RP ID as its only argument: remove the former "name" argument, as in create("example.com") instead of create("", "example.com").'
+        );
 
-        try {
-            return PublicKeyCredentialRpEntity::create($name, $id);
-        } finally {
-            restore_error_handler();
-        }
+        // When
+        $factory();
+    }
+
+    #[Test]
+    public function anEmptyRelyingPartyIdIsRefused(): void
+    {
+        // Then
+        $this->expectException(InvalidDataException::class);
+        $this->expectExceptionMessage(
+            'The RP ID cannot be an empty string. Leave it null for the client to use the effective domain of the page.'
+        );
+
+        // When
+        PublicKeyCredentialRpEntity::create('');
     }
 
     /**

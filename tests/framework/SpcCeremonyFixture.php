@@ -117,7 +117,7 @@ final readonly class SpcCeremonyFixture
         array $excluded = [],
     ): PublicKeyCredentialCreationOptions {
         return new PublicKeyCredentialCreationOptions(
-            new PublicKeyCredentialRpEntity('SPC test RP', $rpId),
+            new PublicKeyCredentialRpEntity($rpId),
             new PublicKeyCredentialUserEntity('Test name', $this->handle, 'Test display name'),
             $this->challenge,
             [PublicKeyCredentialParameters::createPk(-7)],

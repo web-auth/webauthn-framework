@@ -18,9 +18,8 @@ use Webauthn\PublicKeyCredentialUserEntity;
  * configuration (as instructed by the 5.3.0 deprecation message) made the bundle emit
  * `rp.name = ""`. SimpleWebAuthn's browser bindings refuse to call
  * `navigator.credentials.create()` when `rp.name` is empty (per W3C IDL it is required),
- * so adding authenticators to existing users silently failed. The serialized options now fall back to
- * the configured `rp.id` whenever the name is empty, without the factory having to set the deprecated
- * `PublicKeyCredentialRpEntity::$name` itself.
+ * so adding authenticators to existing users silently failed. The Relying Party entity carries no name since
+ * 6.0.0, and the serialized options keep `rp.name`, written as the configured `rp.id`.
  *
  * @see https://github.com/web-auth/webauthn-framework/issues/893
  * @internal
@@ -28,13 +27,12 @@ use Webauthn\PublicKeyCredentialUserEntity;
 final class Issue893RegressionTest extends TestCase
 {
     #[Test]
-    public function rpNameFallsBackToRpIdWhenNameIsEmpty(): void
+    public function theSerializedRpNameIsTheRpId(): void
     {
         $factory = new PublicKeyCredentialCreationOptionsFactory($this->profiles('example.com'));
 
         $options = $factory->create('default', $this->userEntity());
 
-        static::assertSame('', $options->rp->name);
         static::assertSame('example.com', $options->rp->id);
         static::assertSame([
             'id' => 'example.com',
@@ -43,13 +41,12 @@ final class Issue893RegressionTest extends TestCase
     }
 
     #[Test]
-    public function rpNameFallbackProducesEmptyStringWhenRpIdIsAlsoNull(): void
+    public function withoutRpIdTheOptionsCarryNoRelyingParty(): void
     {
         $factory = new PublicKeyCredentialCreationOptionsFactory($this->profiles(null));
 
         $options = $factory->create('default', $this->userEntity());
 
-        static::assertSame('', $options->rp->name);
         static::assertNull($options->rp->id);
         static::assertArrayNotHasKey('rp', $this->normalizedOptions($options));
     }

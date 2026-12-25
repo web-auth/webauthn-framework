@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Webauthn\Tests\Unit;
 
+use function json_decode;
 use const JSON_THROW_ON_ERROR;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\DataProviderExternal;
@@ -270,7 +271,7 @@ final class SerializerTest extends AbstractTestCase
     {
         // Given
         $publicKeyCredentialCreationOptions = PublicKeyCredentialCreationOptions::create(
-            PublicKeyCredentialRpEntity::create('', 'example.com'),
+            PublicKeyCredentialRpEntity::create('example.com'),
             PublicKeyCredentialUserEntity::create('john.doe', '0123456789', 'John Doe'),
             hash('xxh128', 'pk id test', true),
             [PublicKeyCredentialParameters::createPk(-1), PublicKeyCredentialParameters::createPk(256)],
@@ -327,11 +328,50 @@ final class SerializerTest extends AbstractTestCase
         );
     }
 
+    /**
+     * The Relying Party entity carries no name since 6.0.0, yet `rp.name` stays a required member of the options
+     * (WebAuthn Level 3, section 5.4.1): it is written as the RP ID, and kept through a round trip of the options.
+     */
+    #[Test]
+    public function theRelyingPartyNameIsKeptWhenTheOptionsAreSerializedAgain(): void
+    {
+        // Given
+        $context = [
+            JsonEncode::OPTIONS => JSON_THROW_ON_ERROR,
+            AbstractObjectNormalizer::SKIP_NULL_VALUES => true,
+        ];
+        $json = $this->getSerializer()
+            ->serialize(
+                PublicKeyCredentialCreationOptions::create(
+                    PublicKeyCredentialRpEntity::create('example.com'),
+                    PublicKeyCredentialUserEntity::create('john.doe', '0123456789', 'John Doe'),
+                    'challenge',
+                ),
+                'json',
+                $context,
+            );
+
+        // When
+        $options = $this->getSerializer()
+            ->deserialize($json, PublicKeyCredentialCreationOptions::class, 'json');
+        $serializedAgain = $this->getSerializer()
+            ->serialize($options, 'json', $context);
+
+        // Then
+        $expected = [
+            'id' => 'example.com',
+            'name' => 'example.com',
+        ];
+        static::assertInstanceOf(PublicKeyCredentialCreationOptions::class, $options);
+        static::assertSame($expected, json_decode($json, true, 512, JSON_THROW_ON_ERROR)['rp']);
+        static::assertSame($expected, json_decode($serializedAgain, true, 512, JSON_THROW_ON_ERROR)['rp']);
+    }
+
     #[Test]
     public function signalUnknownCredentialCanBeSerialized(): void
     {
         // Given
-        $rp = new PublicKeyCredentialRpEntity('Example.com', 'rp.example.com');
+        $rp = new PublicKeyCredentialRpEntity('rp.example.com');
         $credential = new PublicKeyCredentialDescriptor(
             PublicKeyCredentialDescriptor::CREDENTIAL_TYPE_PUBLIC_KEY,
             'cred-123',
@@ -351,7 +391,7 @@ final class SerializerTest extends AbstractTestCase
     public function signalAllAcceptedCredentialsCanBeSerialized(): void
     {
         // Given
-        $rp = new PublicKeyCredentialRpEntity('Example.com', 'rp.example.com');
+        $rp = new PublicKeyCredentialRpEntity('rp.example.com');
         $user = new PublicKeyCredentialUserEntity('john.doe', 'user-1', 'John Doe');
         $cred1 = new PublicKeyCredentialDescriptor(
             PublicKeyCredentialDescriptor::CREDENTIAL_TYPE_PUBLIC_KEY,
@@ -383,7 +423,7 @@ final class SerializerTest extends AbstractTestCase
     #[DataProviderExternal(CredentialListFixture::class, 'lists')]
     public function credentialOptionsSerializeKeyedDescriptorsAsLists(array $credentials): void
     {
-        $rp = PublicKeyCredentialRpEntity::create('Example', 'example.com');
+        $rp = PublicKeyCredentialRpEntity::create('example.com');
         $user = PublicKeyCredentialUserEntity::create('alice', 'user-handle', 'Alice');
         $extensions = AuthenticationExtensions::create([
             AuthenticationExtension::create('example', [
@@ -428,7 +468,7 @@ final class SerializerTest extends AbstractTestCase
     #[DataProviderExternal(CredentialListFixture::class, 'lists')]
     public function allAcceptedCredentialsSerializeKeyedDescriptorsAsAnIdList(array $credentials): void
     {
-        $rp = PublicKeyCredentialRpEntity::create('Example', 'example.com');
+        $rp = PublicKeyCredentialRpEntity::create('example.com');
         $user = PublicKeyCredentialUserEntity::create('alice', 'user-handle', 'Alice');
         $signal = new AllAcceptedCredentials($rp, $user, $credentials);
 
@@ -445,7 +485,7 @@ final class SerializerTest extends AbstractTestCase
     public function signalCurrentUserDetailsCanBeSerialized(): void
     {
         // Given
-        $rp = new PublicKeyCredentialRpEntity('Example.com', 'rp.example.com');
+        $rp = new PublicKeyCredentialRpEntity('rp.example.com');
         $user = new PublicKeyCredentialUserEntity('john.doe', 'user-1', 'John Doe');
         $signal = new CurrentUserDetails($rp, $user);
 

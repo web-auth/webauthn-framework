@@ -163,8 +163,8 @@ final class PublicKeyCredentialCreationOptionsFactory implements CanDispatchEven
     }
 
     /**
-     * The profiles no longer have a "rp.name" node since 6.0.0. The entity keeps an empty name, which
-     * PublicKeyCredentialRpEntityDenormalizer defaults to the Relying Party ID.
+     * The profiles no longer have a "rp.name" node since 6.0.0, and the entity carries the RP ID only:
+     * PublicKeyCredentialRpEntityDenormalizer writes the serialized name as the RP ID.
      *
      * A profile without an ID takes the host of the current request as its ID, so the serialized options always
      * carry the `rp` member the WebAuthn IDL requires (issue #1064). It is the host the bundle verifies the ceremony
@@ -180,7 +180,7 @@ final class PublicKeyCredentialCreationOptionsFactory implements CanDispatchEven
             $id = $host === '' ? null : $host;
         }
 
-        return PublicKeyCredentialRpEntity::create('', $id);
+        return PublicKeyCredentialRpEntity::create($id);
     }
 
     /**

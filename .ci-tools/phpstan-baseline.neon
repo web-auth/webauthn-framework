@@ -133,15 +133,6 @@ parameters:
 			path: ../src/webauthn/src/Denormalizer/CollectedClientAdditionalPaymentDataDenormalizer.php
 
 		-
-			rawMessage: '''
-				Access to deprecated property $name of class Webauthn\PublicKeyCredentialRpEntity:
-				since 5.3.0 and will be removed in 6.0.0. The serialized options default rp.name to the Relying Party ID. Please set "" instead.
-			'''
-			identifier: property.deprecated
-			count: 1
-			path: ../src/webauthn/src/Denormalizer/PublicKeyCredentialRpEntityDenormalizer.php
-
-		-
 			rawMessage: 'Parameter #1 $options (array<string, string>) of method Webauthn\MetadataService\Psr18HttpClient::withOptions() should be contravariant with parameter $options (array) of method Symfony\Contracts\HttpClient\HttpClientInterface::withOptions()'
 			identifier: method.childParameterType
 			count: 1
@@ -161,15 +152,6 @@ parameters:
 			identifier: staticMethod.deprecated
 			count: 1
 			path: ../src/webauthn/src/MetadataService/Service/FidoAllianceCompliantMetadataService.php
-
-		-
-			rawMessage: '''
-				Access to deprecated property $name of class Webauthn\PublicKeyCredentialRpEntity:
-				since 5.3.0 and will be removed in 6.0.0. The serialized options default rp.name to the Relying Party ID. Please set "" instead.
-			'''
-			identifier: property.deprecated
-			count: 1
-			path: ../src/webauthn/src/PublicKeyCredentialRpEntity.php
 
 		-
 			rawMessage: 'Call to static method fromAsn1() of internal class Cose\Algorithm\Signature\ECDSA\ECSignature from outside its root namespace Cose.'

@@ -99,7 +99,7 @@ final class CheckAttestationFormatIsKnownAndValidTest extends TestCase
     private function creationOptions(array $attestationFormats): PublicKeyCredentialCreationOptions
     {
         return PublicKeyCredentialCreationOptions::create(
-            PublicKeyCredentialRpEntity::create('Test RP'),
+            PublicKeyCredentialRpEntity::create(),
             PublicKeyCredentialUserEntity::create('alice', 'uid', 'Alice'),
             'challenge-bytes',
             attestationFormats: $attestationFormats,

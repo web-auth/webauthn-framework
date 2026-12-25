@@ -619,7 +619,7 @@ final class BrowserBoundSignatureTest extends AbstractTestCase
             ->response;
         static::assertInstanceOf(AuthenticatorAttestationResponse::class, $response);
         $options = PublicKeyCredentialCreationOptions::create(
-            PublicKeyCredentialRpEntity::create('Bank', self::RP_ID),
+            PublicKeyCredentialRpEntity::create(self::RP_ID),
             PublicKeyCredentialUserEntity::create('john', self::USER_HANDLE, 'John'),
             self::CHALLENGE,
             [PublicKeyCredentialParameters::createPk(Algorithms::COSE_ALGORITHM_ES256)],
@@ -653,7 +653,7 @@ final class BrowserBoundSignatureTest extends AbstractTestCase
     {
         $algorithm = PublicKeyCredentialParameters::createPk(Algorithms::COSE_ALGORITHM_ES256);
         $options = PublicKeyCredentialCreationOptions::create(
-            PublicKeyCredentialRpEntity::create('Test RP', self::RP_ID),
+            PublicKeyCredentialRpEntity::create(self::RP_ID),
             PublicKeyCredentialUserEntity::create(
                 'example',
                 Base64UrlSafe::decodeNoPadding($wireOptions['user']['id']),
