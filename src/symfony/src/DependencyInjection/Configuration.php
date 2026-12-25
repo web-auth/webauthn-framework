@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace Webauthn\Bundle\DependencyInjection;
 
+use function array_key_exists;
 use Psr\EventDispatcher\EventDispatcherInterface;
 use Symfony\Component\Config\Definition\Builder\ArrayNodeDefinition;
 use Symfony\Component\Config\Definition\Builder\TreeBuilder;
 use Symfony\Component\Config\Definition\ConfigurationInterface;
 use Symfony\Component\HttpFoundation\Request;
+use function trigger_deprecation;
 use Webauthn\AuthenticatorSelectionCriteria;
 use Webauthn\Bundle\Repository\DummyPublicKeyCredentialSourceRepository;
 use Webauthn\Bundle\Repository\DummyPublicKeyCredentialUserEntityRepository;
@@ -24,11 +26,21 @@ use Webauthn\SimpleFakeCredentialGenerator;
 
 final readonly class Configuration implements ConfigurationInterface
 {
+    private const CREATION_PROFILES_DEPRECATION = 'The "creation_profiles" YAML section is deprecated and will be removed in 6.0. Use the autowired "Webauthn\\Bundle\\Service\\WebauthnOptionsResponse::forCreation()" helper from a controller of your own; see the "Options Helpers" documentation.';
+
+    private const REQUEST_PROFILES_DEPRECATION = 'The "request_profiles" YAML section is deprecated and will be removed in 6.0. Use the autowired "Webauthn\\Bundle\\Service\\WebauthnOptionsResponse::forRequest()" helper from a controller of your own; see the "Options Helpers" documentation.';
+
     public function __construct(
         private string $alias
     ) {
     }
 
+    /**
+     * A configuration that does not write the creation_profiles or request_profiles section gets the "default"
+     * profile of each, as every configuration array did before. The deprecation of these sections is raised here,
+     * for the arrays that write them, and not by the nodes: a node raises its deprecation whenever its key is present,
+     * and the default profiles would then raise it for every application, which cannot silence it.
+     */
     public function getConfigTreeBuilder(): TreeBuilder
     {
         $treeBuilder = new TreeBuilder($this->alias);
@@ -40,6 +52,12 @@ final readonly class Configuration implements ConfigurationInterface
             ->beforeNormalization()
             ->ifArray()
             ->then(static function (array $v): array {
+                if (array_key_exists('creation_profiles', $v)) {
+                    trigger_deprecation('web-auth/webauthn-symfony-bundle', '5.4.0', self::CREATION_PROFILES_DEPRECATION);
+                }
+                if (array_key_exists('request_profiles', $v)) {
+                    trigger_deprecation('web-auth/webauthn-symfony-bundle', '5.4.0', self::REQUEST_PROFILES_DEPRECATION);
+                }
                 $v['creation_profiles'] ??= null;
                 $v['request_profiles'] ??= null;
 
@@ -298,18 +316,11 @@ final readonly class Configuration implements ConfigurationInterface
         /** @noRector Rector\DeadCode\Rector\Assign\RemoveUnusedVariableAssignRector */
         $defaultCreationProfiles = [
             'default' => [
-                'rp' => [
-                    'name' => '',
-                ],
+                'rp' => [],
             ],
         ];
         $rootNode->children()
             ->arrayNode('creation_profiles')
-            ->setDeprecated(
-                'web-auth/webauthn-symfony-bundle',
-                '5.4.0',
-                'The "%node%" YAML section is deprecated and will be removed in 6.0. Use the autowired "Webauthn\\Bundle\\Service\\WebauthnOptionsResponse::forCreation()" helper from a controller of your own; see the "Options Helpers" documentation.'
-            )
             ->treatFalseLike($defaultCreationProfiles)
             ->treatNullLike($defaultCreationProfiles)
             ->treatTrueLike($defaultCreationProfiles)
@@ -442,11 +453,6 @@ final readonly class Configuration implements ConfigurationInterface
 
         $rootNode->children()
             ->arrayNode('request_profiles')
-            ->setDeprecated(
-                'web-auth/webauthn-symfony-bundle',
-                '5.4.0',
-                'The "%node%" YAML section is deprecated and will be removed in 6.0. Use the autowired "Webauthn\\Bundle\\Service\\WebauthnOptionsResponse::forRequest()" helper from a controller of your own; see the "Options Helpers" documentation.'
-            )
             ->treatFalseLike($defaultRequestProfiles)
             ->treatTrueLike($defaultRequestProfiles)
             ->treatNullLike($defaultRequestProfiles)
