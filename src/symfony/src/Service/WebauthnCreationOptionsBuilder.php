@@ -80,6 +80,10 @@ final class WebauthnCreationOptionsBuilder extends AbstractWebauthnOptionsBuilde
      * `PublicKeyCredentialEntity.name` is required, and SimpleWebAuthn's
      * browser bindings refuse to register when it is missing, even though
      * recent Chrome / Firefox builds tolerate the absence.
+     *
+     * The default comes from the serialized options, which write the `rpId` when the name is empty: the builder
+     * leaves the name empty unless this method sets it, as the name has been deprecated since 5.3.0 and setting it
+     * raises that deprecation.
      */
     public function withRpName(string $rpName): static
     {
@@ -167,7 +171,7 @@ final class WebauthnCreationOptionsBuilder extends AbstractWebauthnOptionsBuilde
         }
 
         return PublicKeyCredentialCreationOptions::create(
-            rp: PublicKeyCredentialRpEntity::create($this->rpName ?? $this->rpId, $this->rpId),
+            rp: PublicKeyCredentialRpEntity::create($this->rpName ?? '', $this->rpId),
             user: $userEntity,
             challenge: random_bytes($this->challengeLength),
             pubKeyCredParams: $this->pubKeyCredParams,
