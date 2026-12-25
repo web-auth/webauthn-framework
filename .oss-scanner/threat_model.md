@@ -13,7 +13,7 @@ A monorepo of three packages, each mirrored to a read-only repository:
 - `src/symfony` (`web-auth/webauthn-symfony-bundle`): the Symfony integration. JSON endpoints for both ceremonies,
   security authenticators for the firewall, storage of the options between the two steps of a ceremony, Doctrine
   types for the credential records.
-- `src/stimulus` (`web-auth/webauthn-stimulus`): Stimulus controllers that run the ceremonies in the browser with
+- `src/stimulus/assets` (`@web-auth/webauthn-stimulus` on npm): Stimulus controllers that run the ceremonies in the browser with
   `@simplewebauthn/browser` and post the results to the bundle endpoints.
 
 The relying party (RP) is the application that uses the framework. Its users sign in with passkeys or security keys.

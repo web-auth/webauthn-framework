@@ -14,7 +14,6 @@ use Symfony\Bundle\TwigBundle\TwigBundle;
 use Symfony\Component\Config\Loader\LoaderInterface;
 use Symfony\Component\HttpKernel\Kernel;
 use Webauthn\Bundle\WebauthnBundle;
-use Webauthn\Stimulus\WebauthnStimulusBundle;
 
 class AppKernel extends Kernel
 {
@@ -38,7 +37,6 @@ class AppKernel extends Kernel
             new TwigBundle(),
 
             new WebauthnBundle(),
-            new WebauthnStimulusBundle(),
         ];
     }
 

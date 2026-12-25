@@ -8,7 +8,7 @@ This is a FIDO2/WebAuthn framework for PHP and Symfony, implementing the W3C Web
 
 - **webauthn-lib** (`src/webauthn/`) - Core PHP library with no framework dependencies
 - **webauthn-symfony-bundle** (`src/symfony/`) - Symfony integration providing controllers, services, and configuration
-- **webauthn-stimulus** (`src/stimulus/`) - Frontend Stimulus.js integration for client-side WebAuthn interactions
+- **@web-auth/webauthn-stimulus** (`src/stimulus/assets/`) - Frontend Stimulus.js integration for client-side WebAuthn interactions, published on npm only
 
 ## Development Commands
 
