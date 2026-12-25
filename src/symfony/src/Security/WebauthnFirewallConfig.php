@@ -13,11 +13,9 @@ final readonly class WebauthnFirewallConfig
     /**
      * @param array{
      *     provider?: string,
-     *     user_provider?: ?string,
      *     options_storage?: ?string,
      *     success_handler?: string,
      *     failure_handler?: string,
-     *     secured_rp_ids?: string[],
      *     authentication?: array{
      *         enabled?: bool,
      *         profile?: string,
@@ -61,7 +59,7 @@ final readonly class WebauthnFirewallConfig
      */
     public function getUserProvider(): ?string
     {
-        return $this->options['provider'] ?? $this->options['user_provider'] ?? null;
+        return $this->options['provider'] ?? null;
     }
 
     public function getOptionsStorage(): ?string
@@ -157,15 +155,6 @@ final readonly class WebauthnFirewallConfig
     public function getRegistrationResultPath(): string
     {
         return $this->options['registration']['routes']['result_path'] ?? WebauthnFactory::DEFAULT_REGISTER_RESULT_PATH;
-    }
-
-    /**
-     * @deprecated since 5.2.0 and will be removed in 6.0.
-     * @return string[]
-     */
-    public function getSecuredRpIds(): array
-    {
-        return $this->options['secured_rp_ids'] ?? [];
     }
 
     public function isAuthenticationOptionsPathRequest(Request $request): bool

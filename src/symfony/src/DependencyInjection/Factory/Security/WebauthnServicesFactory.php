@@ -36,20 +36,12 @@ class WebauthnServicesFactory
         return $firewallConfigId;
     }
 
-    /**
-     * @param string[] $securedRpIds
-     */
-    public function createAuthenticatorAssertionResponseValidator(
-        ContainerBuilder $container,
-        string $firewallName,
-        // @deprecated Will be removed in 6.0.0
-        array $securedRpIds
-    ): string {
+    public function createAuthenticatorAssertionResponseValidator(ContainerBuilder $container, string $firewallName): string
+    {
         $ceremonyStepManagerId = WebauthnFactory::CEREMONY_STEP_MANAGER_ID_PREFIX . 'request.' . $firewallName;
         $container
             ->setDefinition($ceremonyStepManagerId, new Definition(CeremonyStepManager::class))
             ->setFactory([new Reference(CeremonyStepManagerFactory::class), 'requestCeremony'])
-            ->setArguments([$securedRpIds])
         ;
 
         $authenticatorAssertionResponseValidatorId = WebauthnFactory::AUTHENTICATOR_ASSERTION_RESPONSE_VALIDATOR_ID_PREFIX . $firewallName;
@@ -65,20 +57,14 @@ class WebauthnServicesFactory
         return $authenticatorAssertionResponseValidatorId;
     }
 
-    /**
-     * @param string[] $securedRpIds
-     */
     public function createAuthenticatorAttestationResponseValidator(
         ContainerBuilder $container,
-        string $firewallName,
-        // @deprecated Will be removed in 6.0.0
-        array $securedRpIds
+        string $firewallName
     ): string {
         $ceremonyStepManagerId = WebauthnFactory::CEREMONY_STEP_MANAGER_ID_PREFIX . 'creation.' . $firewallName;
         $container
             ->setDefinition($ceremonyStepManagerId, new Definition(CeremonyStepManager::class))
             ->setFactory([new Reference(CeremonyStepManagerFactory::class), 'creationCeremony'])
-            ->setArguments([$securedRpIds])
         ;
 
         $authenticatorAttestationResponseValidatorId = WebauthnFactory::AUTHENTICATOR_ATTESTATION_RESPONSE_VALIDATOR_ID_PREFIX . $firewallName;
