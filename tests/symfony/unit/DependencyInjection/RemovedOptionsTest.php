@@ -11,8 +11,12 @@ use Symfony\Bundle\SecurityBundle\DependencyInjection\SecurityExtension;
 use Symfony\Component\Config\Definition\ConfigurationInterface;
 use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
 use Symfony\Component\Config\Definition\Processor;
+use Symfony\Component\Config\FileLocator;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\DependencyInjection\Loader\PhpFileLoader;
 use Webauthn\Bundle\DependencyInjection\Configuration;
+use Webauthn\Bundle\Policy\ClientOverridePolicy;
+use Webauthn\Bundle\Service\WebauthnOptionsResponse;
 use Webauthn\Bundle\WebauthnBundle;
 
 /**
@@ -178,5 +182,53 @@ final class RemovedOptionsTest extends TestCase
     public function aClassOfTheFirewallIsRemoved(string $class): void
     {
         static::assertFalse(class_exists($class) || interface_exists($class));
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function removedClassesWithoutUser(): iterable
+    {
+        yield 'the creation options builder interface' => [
+            'Webauthn\\Bundle\\CredentialOptionsBuilder\\PublicKeyCredentialCreationOptionsBuilder',
+        ];
+        yield 'the request options builder interface' => [
+            'Webauthn\\Bundle\\CredentialOptionsBuilder\\PublicKeyCredentialRequestOptionsBuilder',
+        ];
+        yield 'the creation options factory' => ['Webauthn\\Bundle\\Service\\PublicKeyCredentialCreationOptionsFactory'];
+        yield 'the request options factory' => ['Webauthn\\Bundle\\Service\\PublicKeyCredentialRequestOptionsFactory'];
+        yield 'the creation options event' => [
+            'Webauthn\\Bundle\\Event\\PublicKeyCredentialCreationOptionsCreatedEvent',
+        ];
+        yield 'the request options event' => ['Webauthn\\Bundle\\Event\\PublicKeyCredentialRequestOptionsCreatedEvent'];
+        yield 'the assertion response controller' => ['Webauthn\\Bundle\\Controller\\AssertionResponseController'];
+        yield 'the attestation response controller' => ['Webauthn\\Bundle\\Controller\\AttestationResponseController'];
+    }
+
+    /**
+     * These classes only served the firewall, the profiles or the "controllers" section, all removed in 6.0.0. The
+     * options factories read the profiles and dispatched the two events, which nothing else dispatches.
+     */
+    #[Test]
+    #[DataProvider('removedClassesWithoutUser')]
+    public function aClassWithoutUserIsRemoved(string $class): void
+    {
+        static::assertFalse(class_exists($class) || interface_exists($class));
+    }
+
+    /**
+     * The bundle registered a client override policy holding the defaults of the former "client_override_policy"
+     * section, for the built-in options builders of the firewall. The options helpers take the policy they are given,
+     * with no client override by default.
+     */
+    #[Test]
+    public function theBundleRegistersNoClientOverridePolicy(): void
+    {
+        $container = new ContainerBuilder();
+        (new PhpFileLoader($container, new FileLocator(__DIR__ . '/../../../../src/symfony/src/Resources/config')))
+            ->load('services.php');
+
+        static::assertFalse($container->hasDefinition(ClientOverridePolicy::class));
+        static::assertTrue($container->hasDefinition(WebauthnOptionsResponse::class));
     }
 }

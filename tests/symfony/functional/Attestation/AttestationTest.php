@@ -5,13 +5,11 @@ declare(strict_types=1);
 namespace Webauthn\Tests\Bundle\Functional\Attestation;
 
 use PHPUnit\Framework\Attributes\Test;
-use function strlen;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\Serializer\SerializerInterface;
 use Webauthn\AttestationStatement\AttestationStatement;
 use Webauthn\AuthenticatorAttestationResponse;
 use Webauthn\AuthenticatorAttestationResponseValidator;
-use Webauthn\Bundle\Service\PublicKeyCredentialCreationOptionsFactory;
 use Webauthn\Exception\CertificateChainException;
 use Webauthn\PublicKeyCredential;
 use Webauthn\PublicKeyCredentialCreationOptions;
@@ -229,26 +227,5 @@ final class AttestationTest extends KernelTestCase
             $publicKeyCredentialCreationOptions,
             'webauthn.spomky-labs.com'
         );
-    }
-
-    #[Test]
-    public function aPublicKeyCredentialCreationOptionsCanBeCreatedFromProfile(): void
-    {
-        self::bootKernel();
-        /** @var PublicKeyCredentialCreationOptionsFactory $factory */
-        $factory = self::$kernel->getContainer()->get(PublicKeyCredentialCreationOptionsFactory::class);
-        $options = $factory->create(
-            'default',
-            PublicKeyCredentialUserEntity::create(
-                'test@foo.com',
-                random_bytes(64),
-                'Test PublicKeyCredentialUserEntity'
-            )
-        );
-        static::assertSame(32, strlen($options->challenge));
-        static::assertSame([], $options->excludeCredentials);
-        static::assertEmpty($options->pubKeyCredParams);
-        static::assertSame('none', $options->attestation);
-        static::assertNull($options->timeout);
     }
 }

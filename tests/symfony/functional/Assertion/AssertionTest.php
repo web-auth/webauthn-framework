@@ -8,11 +8,9 @@ use Ergebnis\PHPUnit\SlowTestDetector\Attribute\MaximumDuration;
 use ParagonIE\ConstantTime\Base64UrlSafe;
 use PHPUnit\Framework\Attributes\Test;
 use Symfony\Component\Serializer\SerializerInterface;
-use Webauthn\AuthenticationExtensions\AuthenticationExtensions;
 use Webauthn\AuthenticatorAssertionResponse;
 use Webauthn\AuthenticatorAssertionResponseValidator;
 use Webauthn\Bundle\Repository\CredentialRecordRepositoryInterface;
-use Webauthn\Bundle\Service\PublicKeyCredentialRequestOptionsFactory;
 use Webauthn\PublicKeyCredential;
 use Webauthn\PublicKeyCredentialDescriptor;
 use Webauthn\PublicKeyCredentialRequestOptions;
@@ -79,27 +77,5 @@ final class AssertionTest extends WebauthnTestCase
             'localhost',
             'foo'
         );
-    }
-
-    #[Test]
-    public function aPublicKeyCredentialCreationOptionsCanBeCreatedFromProfile(): void
-    {
-        self::bootKernel();
-        $allowedCredentials = [
-            PublicKeyCredentialDescriptor::create(
-                PublicKeyCredentialDescriptor::CREDENTIAL_TYPE_PUBLIC_KEY,
-                Base64UrlSafe::decode(
-                    'eHouz_Zi7-BmByHjJ_tx9h4a1WZsK4IzUmgGjkhyOodPGAyUqUp_B9yUkflXY3yHWsNtsrgCXQ3HjAIFUeZB-w'
-                )
-            ),
-        ];
-        /** @var PublicKeyCredentialRequestOptionsFactory $factory */
-        $factory = self::getContainer()->get(PublicKeyCredentialRequestOptionsFactory::class);
-        $options = $factory->create('default', $allowedCredentials);
-        static::assertNull($options->timeout);
-        static::assertNull($options->rpId);
-        static::assertSame($allowedCredentials, $options->allowCredentials);
-        static::assertSame('preferred', $options->userVerification);
-        static::assertInstanceOf(AuthenticationExtensions::class, $options->extensions);
     }
 }

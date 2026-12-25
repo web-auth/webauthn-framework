@@ -10,8 +10,6 @@ use PHPUnit\Framework\TestCase;
 use ReflectionMethod;
 use ReflectionNamedType;
 use function sprintf;
-use Webauthn\Bundle\Controller\AssertionResponseController;
-use Webauthn\Bundle\Controller\AttestationResponseController;
 use Webauthn\Bundle\Repository\CredentialRecordRepositoryInterface;
 use Webauthn\Bundle\Security\Authentication\WebauthnBadgeListener;
 
@@ -31,14 +29,6 @@ final class Issue827RegressionTest extends TestCase
     public static function bundleClassesExpectingCredentialRepository(): iterable
     {
         yield 'WebauthnBadgeListener' => [WebauthnBadgeListener::class, 'publicKeyCredentialSourceRepository'];
-        yield 'AttestationResponseController' => [
-            AttestationResponseController::class,
-            'credentialSourceRepository',
-        ];
-        yield 'AssertionResponseController' => [
-            AssertionResponseController::class,
-            'publicKeyCredentialSourceRepository',
-        ];
     }
 
     #[Test]
