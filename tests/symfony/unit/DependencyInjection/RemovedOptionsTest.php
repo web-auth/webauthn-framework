@@ -7,12 +7,13 @@ namespace Webauthn\Tests\Bundle\Unit\DependencyInjection;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
-use Symfony\Component\Config\Definition\Builder\TreeBuilder;
+use Symfony\Bundle\SecurityBundle\DependencyInjection\SecurityExtension;
+use Symfony\Component\Config\Definition\ConfigurationInterface;
 use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
 use Symfony\Component\Config\Definition\Processor;
+use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Webauthn\Bundle\DependencyInjection\Configuration;
-use Webauthn\Bundle\DependencyInjection\Factory\Security\WebauthnFactory;
-use Webauthn\Bundle\DependencyInjection\Factory\Security\WebauthnServicesFactory;
+use Webauthn\Bundle\WebauthnBundle;
 
 /**
  * The options deprecated during 5.x are removed in 6.0.0: an application still setting them gets a configuration error
@@ -92,8 +93,7 @@ final class RemovedOptionsTest extends TestCase
     }
 
     /**
-     * The factories built the controllers of the "controllers" section, removed in 6.0.0. The firewall builds its
-     * options controllers without them.
+     * The factories built the controllers of the "controllers" section, removed in 6.0.0.
      */
     #[Test]
     #[DataProvider('removedControllerFactories')]
@@ -103,70 +103,80 @@ final class RemovedOptionsTest extends TestCase
     }
 
     /**
-     * @return iterable<string, array{array<string, mixed>, string}>
+     * The "webauthn" firewall, deprecated since 5.2.0 in favor of an authenticator of the application that returns a
+     * WebauthnPassport, is removed in 6.0.0: the security bundle refuses a firewall that still declares it.
      */
-    public static function removedFirewallOptions(): iterable
+    #[Test]
+    public function theWebauthnFirewallIsRefused(): void
     {
-        yield 'the profile of the authentication' => [
-            [
-                'authentication' => [
-                    'profile' => 'default',
+        $container = new ContainerBuilder();
+        $securityExtension = new SecurityExtension();
+        $container->registerExtension($securityExtension);
+        (new WebauthnBundle())->build($container);
+        $configuration = $securityExtension->getConfiguration([], $container);
+        static::assertInstanceOf(ConfigurationInterface::class, $configuration);
+
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessage('Unrecognized option "webauthn" under "security.firewalls.main"');
+
+        (new Processor())->processConfiguration($configuration, [[
+            'firewalls' => [
+                'main' => [
+                    'webauthn' => [],
                 ],
             ],
-            'Unrecognized option "profile" under "webauthn.authentication"',
+        ]]);
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function removedFirewallClasses(): iterable
+    {
+        yield 'the security factory' => ['Webauthn\\Bundle\\DependencyInjection\\Factory\\Security\\WebauthnFactory'];
+        yield 'the services factory' => [
+            'Webauthn\\Bundle\\DependencyInjection\\Factory\\Security\\WebauthnServicesFactory',
         ];
-        yield 'the profile of the registration' => [
-            [
-                'registration' => [
-                    'profile' => 'default',
-                ],
-            ],
-            'Unrecognized option "profile" under "webauthn.registration"',
+        yield 'the firewall configuration' => ['Webauthn\\Bundle\\Security\\WebauthnFirewallConfig'];
+        yield 'the authenticator' => ['Webauthn\\Bundle\\Security\\Http\\Authenticator\\WebauthnAuthenticator'];
+        yield 'the credentials' => [
+            'Webauthn\\Bundle\\Security\\Http\\Authenticator\\Passport\\Credentials\\WebauthnCredentials',
+        ];
+        yield 'the assertion options controller' => ['Webauthn\\Bundle\\Controller\\AssertionRequestController'];
+        yield 'the attestation options controller' => ['Webauthn\\Bundle\\Controller\\AttestationRequestController'];
+        yield 'the result route controller' => ['Webauthn\\Bundle\\Controller\\DummyController'];
+        yield 'the result route controller factory' => ['Webauthn\\Bundle\\Controller\\DummyControllerFactory'];
+        yield 'the route compiler pass' => ['Webauthn\\Bundle\\DependencyInjection\\Compiler\\DynamicRouteCompilerPass'];
+        yield 'the request options handler' => ['Webauthn\\Bundle\\Security\\Handler\\RequestOptionsHandler'];
+        yield 'the default request options handler' => [
+            'Webauthn\\Bundle\\Security\\Handler\\DefaultRequestOptionsHandler',
+        ];
+        yield 'the creation options handler' => ['Webauthn\\Bundle\\Security\\Handler\\CreationOptionsHandler'];
+        yield 'the default creation options handler' => [
+            'Webauthn\\Bundle\\Security\\Handler\\DefaultCreationOptionsHandler',
+        ];
+        yield 'the default success handler of the firewall' => [
+            'Webauthn\\Bundle\\Security\\Handler\\DefaultSuccessHandler',
+        ];
+        yield 'the default failure handler of the firewall' => [
+            'Webauthn\\Bundle\\Security\\Handler\\DefaultFailureHandler',
+        ];
+        yield 'the built-in creation options builder' => [
+            'Webauthn\\Bundle\\CredentialOptionsBuilder\\ProfileBasedCreationOptionsBuilder',
+        ];
+        yield 'the built-in request options builder' => [
+            'Webauthn\\Bundle\\CredentialOptionsBuilder\\ProfileBasedRequestOptionsBuilder',
         ];
     }
 
     /**
-     * The firewall had a "profile" node naming one of the profiles of the bundle, removed in 6.0.0 with them. Its
-     * built-in options builders use the values of the former "default" profile; "options_builder" names another one.
-     *
-     * @param array<string, mixed> $config
+     * These classes only served the "webauthn" firewall. The options and verification helpers, the WebauthnPassport
+     * and the WebauthnBadge, the SuccessHandler and FailureHandler interfaces of the helpers stay.
      */
     #[Test]
-    #[DataProvider('removedFirewallOptions')]
-    public function aRemovedFirewallOptionIsRefused(array $config, string $expectedMessage): void
+    #[DataProvider('removedFirewallClasses')]
+    public function aClassOfTheFirewallIsRemoved(string $class): void
     {
-        $treeBuilder = new TreeBuilder('webauthn');
-        (new WebauthnFactory(new WebauthnServicesFactory()))->addConfiguration($treeBuilder->getRootNode());
-
-        $this->expectException(InvalidConfigurationException::class);
-        $this->expectExceptionMessage($expectedMessage);
-
-        (new Processor())->process($treeBuilder->buildTree(), [$config]);
-    }
-
-    #[Test]
-    public function theOptionsStorageOfTheFirewallIsRefused(): void
-    {
-        $treeBuilder = new TreeBuilder('webauthn');
-        (new WebauthnFactory(new WebauthnServicesFactory()))->addConfiguration($treeBuilder->getRootNode());
-
-        $this->expectException(InvalidConfigurationException::class);
-        $this->expectExceptionMessage('Unrecognized option "options_storage" under "webauthn"');
-
-        (new Processor())->process($treeBuilder->buildTree(), [[
-            'options_storage' => 'app.options_storage',
-        ]]);
-    }
-
-    #[Test]
-    public function theFirewallIsAcceptedWithoutOptionsStorage(): void
-    {
-        $treeBuilder = new TreeBuilder('webauthn');
-        (new WebauthnFactory(new WebauthnServicesFactory()))->addConfiguration($treeBuilder->getRootNode());
-
-        $config = (new Processor())->process($treeBuilder->buildTree(), [[]]);
-
-        static::assertArrayNotHasKey('options_storage', $config);
-        static::assertSame(WebauthnFactory::DEFAULT_FAILURE_HANDLER_SERVICE, $config['failure_handler']);
+        static::assertFalse(class_exists($class) || interface_exists($class));
     }
 }

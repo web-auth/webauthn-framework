@@ -17,7 +17,6 @@ use Webauthn\AuthenticationExtensions\PaymentExtensionOutputChecker;
 use Webauthn\AuthenticatorAssertionResponseValidator;
 use Webauthn\AuthenticatorAttestationResponseValidator;
 use Webauthn\AuthenticatorSelectionCriteria;
-use Webauthn\Bundle\Controller\DummyControllerFactory;
 use Webauthn\Bundle\Policy\ClientOverridePolicy;
 use Webauthn\Bundle\Repository\DummyPublicKeyCredentialSourceRepository;
 use Webauthn\Bundle\Repository\DummyPublicKeyCredentialUserEntityRepository;
@@ -191,9 +190,6 @@ return static function (ContainerConfigurator $container): void {
     $service
         ->set(DummyPublicKeyCredentialUserEntityRepository::class)
         ->autowire(false);
-
-    $service
-        ->set(DummyControllerFactory::class);
 
     $service
         ->set('webauthn.logger.default')

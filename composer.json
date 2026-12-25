@@ -85,7 +85,7 @@
         "psr/log-implementation": "Recommended to receive logs from the library",
         "symfony/event-dispatcher": "Recommended to use dispatched events",
         "web-token/jwt-library": "Mandatory for fetching Metadata Statement from distant sources",
-        "symfony/security-bundle": "Symfony firewall using a JSON API (perfect for script applications)"
+        "symfony/security-bundle": "Authenticators that sign users in with a WebauthnPassport"
     },
     "require-dev": {
         "composer/semver": "^3.0",

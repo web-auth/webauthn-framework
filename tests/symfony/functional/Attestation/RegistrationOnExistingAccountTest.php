@@ -24,7 +24,8 @@ use Webauthn\Tests\Bundle\Functional\WebauthnTestCase;
 final class RegistrationOnExistingAccountTest extends WebauthnTestCase
 {
     /**
-     * A visitor registers through the firewall, which guesses the user from the request body.
+     * A visitor gets registration options from the options helpers, which guess the user from the request body, and
+     * submits the registration to the authenticator of the application that returns a WebauthnPassport.
      */
     #[Test]
     public function aVisitorCannotAddACredentialToAnExistingAccount(): void
@@ -35,8 +36,12 @@ final class RegistrationOnExistingAccountTest extends WebauthnTestCase
 
         $passkey = new SoftwarePasskey();
         $options = $this->post($client, '/api/register/options', '{"username":"admin","displayName":"Not Admin"}');
-        $this->post($client, '/api/register', $passkey->attestation($options['challenge']));
+        $crawler = $client->request(Request::METHOD_GET, '/login');
+        $client->submit($crawler->selectButton('login')->form(), [
+            '_assertion' => $passkey->attestation($options['challenge']),
+        ]);
 
+        static::assertResponseRedirects('/login');
         static::assertNotSame(Base64UrlSafe::encodeUnpadded('foo'), $options['user']['id']);
         static::assertNotSame('foo', $this->storedUserHandle($passkey));
     }

@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace Webauthn\Bundle;
 
-use LogicException;
-use Symfony\Bundle\SecurityBundle\DependencyInjection\SecurityExtension;
 use Symfony\Component\DependencyInjection\Compiler\PassConfig;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Extension\ExtensionInterface;
@@ -15,13 +13,10 @@ use Webauthn\Bundle\DependencyInjection\Compiler\CeremonyStepManagerFactoryCompi
 use Webauthn\Bundle\DependencyInjection\Compiler\CoseAlgorithmCompilerPass;
 use Webauthn\Bundle\DependencyInjection\Compiler\CounterCheckerSetterCompilerPass;
 use Webauthn\Bundle\DependencyInjection\Compiler\CurrentUserEntityGuesserCompilerPass;
-use Webauthn\Bundle\DependencyInjection\Compiler\DynamicRouteCompilerPass;
 use Webauthn\Bundle\DependencyInjection\Compiler\EventDispatcherSetterCompilerPass;
 use Webauthn\Bundle\DependencyInjection\Compiler\ExtensionOutputCheckerCompilerPass;
 use Webauthn\Bundle\DependencyInjection\Compiler\LoggerSetterCompilerPass;
 use Webauthn\Bundle\DependencyInjection\Compiler\PasskeyEndpointsCompilerPass;
-use Webauthn\Bundle\DependencyInjection\Factory\Security\WebauthnFactory;
-use Webauthn\Bundle\DependencyInjection\Factory\Security\WebauthnServicesFactory;
 use Webauthn\Bundle\DependencyInjection\WebauthnExtension;
 
 final class WebauthnBundle extends Bundle
@@ -55,7 +50,6 @@ final class WebauthnBundle extends Bundle
             0
         );
         $container->addCompilerPass(new CoseAlgorithmCompilerPass(), PassConfig::TYPE_BEFORE_OPTIMIZATION, 0);
-        $container->addCompilerPass(new DynamicRouteCompilerPass(), PassConfig::TYPE_BEFORE_OPTIMIZATION, 0);
         $container->addCompilerPass(new LoggerSetterCompilerPass(), PassConfig::TYPE_BEFORE_OPTIMIZATION, 0);
         $container->addCompilerPass(
             new CounterCheckerSetterCompilerPass(),
@@ -68,13 +62,5 @@ final class WebauthnBundle extends Bundle
             PassConfig::TYPE_BEFORE_OPTIMIZATION,
             0
         );
-
-        if ($container->hasExtension('security')) {
-            $extension = $container->getExtension('security');
-            $extension instanceof SecurityExtension || throw new LogicException(
-                'The security extension is missing or invalid'
-            );
-            $extension->addAuthenticatorFactory(new WebauthnFactory(new WebauthnServicesFactory()));
-        }
     }
 }
