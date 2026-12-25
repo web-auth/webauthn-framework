@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Webauthn\Bundle\DependencyInjection\Factory\Security;
 
 use function assert;
-use function is_array;
 use function sprintf;
 use Symfony\Bundle\SecurityBundle\DependencyInjection\Security\Factory\AuthenticatorFactoryInterface;
 use Symfony\Bundle\SecurityBundle\DependencyInjection\Security\Factory\FirewallListenerFactoryInterface;
@@ -105,57 +104,22 @@ final readonly class WebauthnFactory implements FirewallListenerFactoryInterface
 
     /**
      * The "provider" node is the one Symfony reads to give the authenticator a user provider other than the one of its
-     * firewall. The deprecated "user_provider" node, which was never read, is copied to it when "provider" is not set.
+     * firewall.
      */
     public function addConfiguration(NodeDefinition $builder): void
     {
         assert($builder instanceof ParentNodeDefinitionInterface);
 
         $builder
-            ->beforeNormalization()
-            ->ifTrue(
-                static fn (mixed $config): bool => is_array($config)
-                    && isset($config['user_provider'])
-                    && ! isset($config['provider'])
-            )
-            ->then(static function (array $config): array {
-                $config['provider'] = $config['user_provider'];
-
-                return $config;
-            })
-            ->end();
-
-        $builder
             ->children()
             ->scalarNode('provider')
             ->info('The user provider the credentials of this firewall sign in with. Defaults to the one of the firewall.')
-            ->end()
-            ->scalarNode('user_provider')
-            ->setDeprecated(
-                'web-auth/webauthn-symfony-bundle',
-                '5.4.0',
-                'The child node "%node%" at path "%path%" is deprecated. Please use "provider" instead.'
-            )
-            ->defaultNull()
             ->end()
             ->scalarNode('success_handler')
             ->defaultValue(self::DEFAULT_SUCCESS_HANDLER_SERVICE)
             ->end()
             ->scalarNode('failure_handler')
             ->defaultValue(self::DEFAULT_FAILURE_HANDLER_SERVICE)
-            ->end()
-            ->arrayNode('secured_rp_ids')
-            ->setDeprecated(
-                'web-auth/webauthn-symfony-bundle',
-                '5.2.0',
-                'The "secured_rp_ids" node is deprecated. Please use "allowed_origins" and "allow_subdomains" instead.'
-            )
-            ->treatFalseLike([])
-            ->treatTrueLike([])
-            ->treatNullLike([])
-            ->useAttributeAsKey('name')
-            ->scalarPrototype()
-            ->end()
             ->end()
             ->arrayNode('authentication')
             ->canBeDisabled()
@@ -234,7 +198,7 @@ final readonly class WebauthnFactory implements FirewallListenerFactoryInterface
     /**
      * Creates the authenticator service(s) for the provided configuration.
      *
-     * @param array{secured_rp_ids: array<string>, success_handler: string, failure_handler: string, authentication: array{enabled: bool, profile: string, options_builder: string|null, options_handler: string, routes: array{host: string|null, options_method: string, options_path: string, result_method: string, result_path: string|null}}, registration: array{enabled: bool, profile: string, options_builder: string|null, options_handler: string, hide_existing_credentials: bool, routes: array{host: string|null, options_method: string, options_path: string, result_method: string, result_path: string|null}}} $config
+     * @param array{success_handler: string, failure_handler: string, authentication: array{enabled: bool, profile: string, options_builder: string|null, options_handler: string, routes: array{host: string|null, options_method: string, options_path: string, result_method: string, result_path: string|null}}, registration: array{enabled: bool, profile: string, options_builder: string|null, options_handler: string, hide_existing_credentials: bool, routes: array{host: string|null, options_method: string, options_path: string, result_method: string, result_path: string|null}}} $config
      * @return string The authenticator service ID to be used by the firewall
      */
     public function createAuthenticator(
@@ -246,15 +210,11 @@ final readonly class WebauthnFactory implements FirewallListenerFactoryInterface
         $firewallConfigId = $this->servicesFactory->createWebauthnFirewallConfig($container, $firewallName, $config);
         $authenticatorAssertionResponseValidatorId = $this->servicesFactory->createAuthenticatorAssertionResponseValidator(
             $container,
-            $firewallName,
-            // @deprecated Will be removed in 6.0.0
-            $config['secured_rp_ids']
+            $firewallName
         );
         $authenticatorAttestationResponseValidatorId = $this->servicesFactory->createAuthenticatorAttestationResponseValidator(
             $container,
-            $firewallName,
-            // @deprecated Will be removed in 6.0.0
-            $config['secured_rp_ids']
+            $firewallName
         );
 
         $this->createAssertionControllersAndRoutes($container, $firewallName, $config);
