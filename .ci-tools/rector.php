@@ -14,7 +14,6 @@ use Rector\PHPUnit\Set\PHPUnitSetList;
 use Rector\Set\ValueObject\LevelSetList;
 use Rector\Set\ValueObject\SetList;
 use Rector\Symfony\CodeQuality\Rector\Class_\EventSubscriberToAttributeRector;
-use Rector\Symfony\Symfony72\Rector\StmtsAwareInterface\PushRequestToRequestStackConstructorRector;
 use Rector\Symfony\Symfony80\Rector\Class_\RemoveEraseCredentialsRector;
 use Rector\ValueObject\PhpVersion;
 
@@ -52,7 +51,6 @@ $votersDeclaringTheVoteArgument = [
 ];
 $builder->withSkip([
     EventSubscriberToAttributeRector::class,
-    PushRequestToRequestStackConstructorRector::class,
     PreferPHPUnitThisCallRector::class,
     RemoveEraseCredentialsRector::class,
     ArgumentAdderRector::class => $votersDeclaringTheVoteArgument,
