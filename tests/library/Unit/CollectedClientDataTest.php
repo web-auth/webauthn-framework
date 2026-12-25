@@ -230,6 +230,56 @@ final class CollectedClientDataTest extends TestCase
     }
 
     /**
+     * @return iterable<string, array{string, mixed, string}>
+     */
+    public static function mistypedMembers(): iterable
+    {
+        yield 'crossOrigin as a string' => ['crossOrigin', 'true', 'Invalid parameter "crossOrigin". Shall be a boolean.'];
+        yield 'crossOrigin as a number' => ['crossOrigin', 1, 'Invalid parameter "crossOrigin". Shall be a boolean.'];
+        yield 'topOrigin as a number' => ['topOrigin', 1, 'Invalid parameter "topOrigin". Shall be a string.'];
+        yield 'topOrigin as an array' => ['topOrigin', [], 'Invalid parameter "topOrigin". Shall be a string.'];
+    }
+
+    #[Test]
+    #[DataProvider('mistypedMembers')]
+    public function aMistypedMemberIsRejected(string $member, mixed $value, string $message): void
+    {
+        $this->expectException(InvalidDataException::class);
+        $this->expectExceptionMessage($message);
+
+        CollectedClientData::create('raw_data', [
+            'type' => 'type',
+            'origin' => 'origin',
+            'challenge' => Base64UrlSafe::encodeUnpadded('challenge'),
+            $member => $value,
+        ]);
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function challengesThatAreNotBase64UrlWithoutPadding(): iterable
+    {
+        yield 'padded' => ['AAA='];
+        yield 'character outside the alphabet' => ['A$$$'];
+        yield 'last character that completes no byte' => ['A'];
+    }
+
+    #[Test]
+    #[DataProvider('challengesThatAreNotBase64UrlWithoutPadding')]
+    public function aChallengeThatIsNotBase64UrlWithoutPaddingIsRejected(string $challenge): void
+    {
+        $this->expectException(InvalidDataException::class);
+        $this->expectExceptionMessage('Invalid parameter "challenge". Shall be base64url encoded without padding.');
+
+        CollectedClientData::create('raw_data', [
+            'type' => 'type',
+            'origin' => 'origin',
+            'challenge' => $challenge,
+        ]);
+    }
+
+    /**
      * @return array<string, mixed>
      */
     private static function clientDataWithTokenBinding(mixed $tokenBinding): array

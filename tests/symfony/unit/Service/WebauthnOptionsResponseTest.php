@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Webauthn\Tests\Bundle\Unit\Service;
 
 use function array_slice;
+use const E_USER_DEPRECATED;
 use function in_array;
 use const JSON_THROW_ON_ERROR;
 use LogicException;
@@ -79,6 +80,40 @@ final class WebauthnOptionsResponseTest extends TestCase
 
         $payload = json_decode($response->getContent() ?: '', true, flags: JSON_THROW_ON_ERROR);
         static::assertSame('example.com', $payload['rp']['id']);
+    }
+
+    /**
+     * The Relying Party entity carries no name since 6.0.0, and the serialized options write the RP ID in its place.
+     * Building the options raises no deprecation, and the serialized `rp` keeps its `name` member.
+     */
+    #[Test]
+    public function forCreationWithoutAnRpNameTriggersNoDeprecation(): void
+    {
+        // Given
+        $userEntity = PublicKeyCredentialUserEntity::create('alice', 'user-handle', 'Alice');
+        $builder = $this->helper()
+            ->forCreation('example.com', $userEntity);
+
+        // When
+        $deprecations = [];
+        set_error_handler(static function (int $type, string $message) use (&$deprecations): bool {
+            $deprecations[] = $message;
+
+            return true;
+        }, E_USER_DEPRECATED);
+        try {
+            $response = $builder->build($this->jsonRequest());
+        } finally {
+            restore_error_handler();
+        }
+
+        // Then
+        static::assertSame([], $deprecations);
+        $payload = json_decode($response->getContent() ?: '', true, flags: JSON_THROW_ON_ERROR);
+        static::assertSame([
+            'id' => 'example.com',
+            'name' => 'example.com',
+        ], $payload['rp']);
     }
 
     #[Test]
