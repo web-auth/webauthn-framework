@@ -7,7 +7,6 @@ namespace Webauthn\Bundle\Security\Authentication\Token;
 use function assert;
 use function is_array;
 use Symfony\Component\Security\Core\Authentication\Token\AbstractToken;
-use function trigger_deprecation;
 use Webauthn\AuthenticationExtensions\AuthenticationExtensions;
 use Webauthn\Bundle\Security\Authorization\Voter\IsUserPresentVoter;
 use Webauthn\Bundle\Security\Authorization\Voter\IsUserVerifiedVoter;
@@ -18,9 +17,8 @@ use Webauthn\PublicKeyCredentialUserEntity;
 class WebauthnToken extends AbstractToken
 {
     /**
-     * The "$reservedForFutureUse1" and "$reservedForFutureUse2" arguments are deprecated since 5.4.0 and will be
-     * removed in 6.0.0, together with the matching getters and their entries in the serialized payload. They are still
-     * stored and returned as-is until then.
+     * Since 6.0.0, the constructor no longer takes the "$reservedForFutureUse1" and "$reservedForFutureUse2"
+     * arguments, and the serialized payload no longer carries them: a token serialized by 5.x cannot be unserialized.
      */
     public function __construct(
         private readonly PublicKeyCredentialUserEntity $publicKeyCredentialUserEntity,
@@ -28,8 +26,6 @@ class WebauthnToken extends AbstractToken
         private readonly PublicKeyCredentialDescriptor $publicKeyCredentialDescriptor,
         private readonly bool $isUserPresent,
         private readonly bool $isUserVerified,
-        private readonly int $reservedForFutureUse1,
-        private readonly int $reservedForFutureUse2,
         private readonly int $signCount,
         private readonly null|AuthenticationExtensions $extensions,
         private readonly string $firewallName,
@@ -53,8 +49,6 @@ class WebauthnToken extends AbstractToken
             $this->isUserVerified,
             $this->isBackupEligible,
             $this->isBackedUp,
-            $this->reservedForFutureUse1,
-            $this->reservedForFutureUse2,
             $this->signCount,
             $this->extensions,
             $this->firewallName,
@@ -72,11 +66,9 @@ class WebauthnToken extends AbstractToken
      *     5: bool,
      *     6: bool,
      *     7: int,
-     *     8: int,
-     *     9: int,
-     *     10: AuthenticationExtensions|null,
-     *     11: string,
-     *     12: array<mixed>,
+     *     8: AuthenticationExtensions|null,
+     *     9: string,
+     *     10: array<mixed>,
      * } $data
      */
     public function __unserialize(array $data): void
@@ -89,8 +81,6 @@ class WebauthnToken extends AbstractToken
             $this->isUserVerified,
             $this->isBackupEligible,
             $this->isBackedUp,
-            $this->reservedForFutureUse1,
-            $this->reservedForFutureUse2,
             $this->signCount,
             $this->extensions,
             $this->firewallName,
@@ -129,38 +119,6 @@ class WebauthnToken extends AbstractToken
     public function isUserVerified(): bool
     {
         return $this->isUserVerified;
-    }
-
-    /**
-     * @deprecated since 5.4.0 and will be removed in 6.0.0. The RFU1 bit SHALL be set to zero by the authenticator, so
-     * this value is always 0 with a compliant authenticator and cannot be acted upon otherwise.
-     */
-    public function getReservedForFutureUse1(): int
-    {
-        trigger_deprecation(
-            'web-auth/webauthn-symfony-bundle',
-            '5.4.0',
-            'The method "%s" is deprecated since 5.4.0 and will be removed in 6.0.0. The RFU1 bit SHALL be set to zero by the authenticator and brings no value to the Relying Party.',
-            __METHOD__
-        );
-
-        return $this->reservedForFutureUse1;
-    }
-
-    /**
-     * @deprecated since 5.4.0 and will be removed in 6.0.0. The RFU2 bit SHALL be set to zero by the authenticator, so
-     * this value is always 0 with a compliant authenticator and cannot be acted upon otherwise.
-     */
-    public function getReservedForFutureUse2(): int
-    {
-        trigger_deprecation(
-            'web-auth/webauthn-symfony-bundle',
-            '5.4.0',
-            'The method "%s" is deprecated since 5.4.0 and will be removed in 6.0.0. The RFU2 bit SHALL be set to zero by the authenticator and brings no value to the Relying Party.',
-            __METHOD__
-        );
-
-        return $this->reservedForFutureUse2;
     }
 
     public function getSignCount(): int

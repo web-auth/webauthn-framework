@@ -27,10 +27,10 @@ final class PublicKeyCredentialCreationOptionsFactory implements CanDispatchEven
     private EventDispatcherInterface $eventDispatcher;
 
     /**
-     * The request stack gives the host that becomes the Relying Party ID of a profile configuring neither `rp.id` nor
-     * the deprecated `rp.name`. Without it, or outside a request, such a profile keeps a null ID.
+     * The request stack gives the host that becomes the Relying Party ID of a profile without `rp.id`. Without it,
+     * or outside a request, such a profile keeps a null ID.
      *
-     * @param array<string, array{rp: array{name: string, id: ?string}, challenge_length: int, timeout?: ?int, attestation_conveyance?: ?string, authenticator_selection_criteria: array{authenticator_attachment: ?string, user_verification: ?string, resident_key: ?string}, public_key_credential_parameters: list<int>, extensions: array<string, mixed>, conditional_create?: bool}> $profiles
+     * @param array<string, array{rp: array{id: ?string}, challenge_length: int, timeout?: ?int, attestation_conveyance?: ?string, authenticator_selection_criteria: array{authenticator_attachment: ?string, user_verification: ?string, resident_key: ?string}, public_key_credential_parameters: list<int>, extensions: array<string, mixed>, conditional_create?: bool}> $profiles
      */
     public function __construct(
         private readonly array $profiles,
@@ -124,7 +124,7 @@ final class PublicKeyCredentialCreationOptionsFactory implements CanDispatchEven
     }
 
     /**
-     * @return array{rp: array{name: string, id: ?string}, challenge_length: int, timeout?: ?int, attestation_conveyance?: ?string, authenticator_selection_criteria: array{authenticator_attachment: ?string, user_verification: ?string, resident_key: ?string}, public_key_credential_parameters: list<int>, extensions: array<string, mixed>, conditional_create?: bool}
+     * @return array{rp: array{id: ?string}, challenge_length: int, timeout?: ?int, attestation_conveyance?: ?string, authenticator_selection_criteria: array{authenticator_attachment: ?string, user_verification: ?string, resident_key: ?string}, public_key_credential_parameters: list<int>, extensions: array<string, mixed>, conditional_create?: bool}
      */
     private function getProfile(string $key): array
     {
@@ -163,27 +163,24 @@ final class PublicKeyCredentialCreationOptionsFactory implements CanDispatchEven
     }
 
     /**
-     * The deprecated `webauthn.creation_profiles.*.rp.name` node is passed as is. When it is omitted, the entity keeps
-     * an empty name and PublicKeyCredentialRpEntityDenormalizer defaults it to the Relying Party ID, so a profile that
-     * dropped the deprecated node no longer triggers the deprecation of the entity itself.
+     * The profiles no longer have a "rp.name" node since 6.0.0. The entity keeps an empty name, which
+     * PublicKeyCredentialRpEntityDenormalizer defaults to the Relying Party ID.
      *
-     * A profile configuring neither the ID nor the name takes the host of the current request as its ID, so the
-     * serialized options always carry the `rp` member the WebAuthn IDL requires (issue #1064). It is the host the
-     * bundle verifies the ceremony against when the options carry no ID, so each host still keeps its own
-     * credentials. A configured name without an ID is left untouched: the client then defaults the ID to the
-     * effective domain of the caller's origin.
+     * A profile without an ID takes the host of the current request as its ID, so the serialized options always
+     * carry the `rp` member the WebAuthn IDL requires (issue #1064). It is the host the bundle verifies the ceremony
+     * against when the options carry no ID, so each host still keeps its own credentials.
      *
-     * @param array{rp: array{name: string, id: ?string}} $profile
+     * @param array{rp: array{id: ?string}} $profile
      */
     private function createRpEntity(array $profile): PublicKeyCredentialRpEntity
     {
         $id = $profile['rp']['id'];
-        if ($id === null && $profile['rp']['name'] === '') {
+        if ($id === null) {
             $host = $this->requestStack?->getCurrentRequest()?->getHost();
             $id = $host === '' ? null : $host;
         }
 
-        return PublicKeyCredentialRpEntity::create($profile['rp']['name'], $id);
+        return PublicKeyCredentialRpEntity::create('', $id);
     }
 
     /**

@@ -262,7 +262,6 @@ final class AuthenticatorSelectionOverrideTest extends KernelTestCase
         return new PublicKeyCredentialCreationOptionsFactory([
             'strict' => [
                 'rp' => [
-                    'name' => 'Example',
                     'id' => 'example.com',
                 ],
                 'challenge_length' => 32,

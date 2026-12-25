@@ -152,7 +152,6 @@ webauthn:
   creation_profiles:
     default:
       rp:
-        name: 'My other application'
         id: 'localhost'
       challenge_length: 32
       authenticator_selection_criteria:

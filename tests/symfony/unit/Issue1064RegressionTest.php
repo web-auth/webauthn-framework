@@ -16,10 +16,10 @@ use Webauthn\PublicKeyCredentialCreationOptions;
 use Webauthn\PublicKeyCredentialUserEntity;
 
 /**
- * Issue #1064: a creation profile with neither `rp.id` nor the deprecated `rp.name` let each host the application is
- * served on keep its own passkeys, but the serialized options carried no `rp` at all, which the WebAuthn IDL requires.
- * The Relying Party ID of such a profile is now the host of the current request, the one the bundle already verifies
- * the ceremony against, and the name follows the ID.
+ * Issue #1064: a creation profile without `rp.id` let each host the application is served on keep its own passkeys,
+ * but the serialized options carried no `rp` at all, which the WebAuthn IDL requires. The Relying Party ID of such a
+ * profile is the host of the current request, the one the bundle already verifies the ceremony against, and the name
+ * follows the ID. The profiles have no `rp.name` node since 6.0.0.
  *
  * @see https://github.com/web-auth/webauthn-framework/issues/1064
  * @internal
@@ -30,7 +30,7 @@ final class Issue1064RegressionTest extends TestCase
     public function aProfileWithoutRelyingPartyTakesTheHostOfTheRequest(): void
     {
         $factory = new PublicKeyCredentialCreationOptionsFactory(
-            $this->profiles(rpName: '', rpId: null),
+            $this->profiles(rpId: null),
             $this->requestStack('https://app.example.org:8443/register/options')
         );
 
@@ -48,7 +48,7 @@ final class Issue1064RegressionTest extends TestCase
     public function eachHostGetsItsOwnRelyingPartyId(): void
     {
         $requestStack = $this->requestStack('https://staging.example.org/register/options');
-        $factory = new PublicKeyCredentialCreationOptionsFactory($this->profiles(rpName: '', rpId: null), $requestStack);
+        $factory = new PublicKeyCredentialCreationOptionsFactory($this->profiles(rpId: null), $requestStack);
 
         $staging = $factory->create('default', $this->userEntity());
         $requestStack->push(Request::create('https://localhost/register/options'));
@@ -62,7 +62,7 @@ final class Issue1064RegressionTest extends TestCase
     public function aConfiguredRelyingPartyIdIsKept(): void
     {
         $factory = new PublicKeyCredentialCreationOptionsFactory(
-            $this->profiles(rpName: '', rpId: 'example.com'),
+            $this->profiles(rpId: 'example.com'),
             $this->requestStack('https://app.example.org/register/options')
         );
 
@@ -72,26 +72,10 @@ final class Issue1064RegressionTest extends TestCase
     }
 
     #[Test]
-    public function aConfiguredNameWithoutIdIsKept(): void
-    {
-        $factory = new PublicKeyCredentialCreationOptionsFactory(
-            $this->profiles(rpName: 'My Application', rpId: null),
-            $this->requestStack('https://app.example.org/register/options')
-        );
-
-        $options = $factory->create('default', $this->userEntity());
-
-        static::assertNull($options->rp->id);
-        static::assertSame([
-            'name' => 'My Application',
-        ], $this->normalizedOptions($options)['rp']);
-    }
-
-    #[Test]
     public function withoutRequestTheProfileIsUnchanged(): void
     {
         $factory = new PublicKeyCredentialCreationOptionsFactory(
-            $this->profiles(rpName: '', rpId: null),
+            $this->profiles(rpId: null),
             new RequestStack()
         );
 
@@ -121,14 +105,13 @@ final class Issue1064RegressionTest extends TestCase
     }
 
     /**
-     * @return array<string, array{rp: array{name: string, id: ?string}, challenge_length: int, attestation_conveyance: ?string, authenticator_selection_criteria: array{authenticator_attachment: ?string, user_verification: ?string, resident_key: ?string}, public_key_credential_parameters: list<int>, extensions: array<string, mixed>, conditional_create: bool}>
+     * @return array<string, array{rp: array{id: ?string}, challenge_length: int, attestation_conveyance: ?string, authenticator_selection_criteria: array{authenticator_attachment: ?string, user_verification: ?string, resident_key: ?string}, public_key_credential_parameters: list<int>, extensions: array<string, mixed>, conditional_create: bool}>
      */
-    private function profiles(string $rpName, ?string $rpId): array
+    private function profiles(?string $rpId): array
     {
         return [
             'default' => [
                 'rp' => [
-                    'name' => $rpName,
                     'id' => $rpId,
                 ],
                 'challenge_length' => 32,
