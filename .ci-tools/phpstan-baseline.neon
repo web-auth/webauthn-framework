@@ -1,36 +1,6 @@
 parameters:
 	ignoreErrors:
 		-
-			rawMessage: 'Parameter #3 $config (array{success_handler: string, failure_handler: string, authentication: array{enabled: bool, options_builder: string|null, options_handler: string, routes: array{host: string|null, options_method: string, options_path: string, result_method: string, result_path: string|null}}, registration: array{enabled: bool, options_builder: string|null, options_handler: string, hide_existing_credentials: bool, routes: array{host: string|null, options_method: string, options_path: string, result_method: string, result_path: string|null}}}) of method Webauthn\Bundle\DependencyInjection\Factory\Security\WebauthnFactory::createAuthenticator() should be contravariant with parameter $config (array<string, mixed>) of method Symfony\Bundle\SecurityBundle\DependencyInjection\Security\Factory\AuthenticatorFactoryInterface::createAuthenticator()'
-			identifier: method.childParameterType
-			count: 1
-			path: ../src/symfony/src/DependencyInjection/Factory/Security/WebauthnFactory.php
-
-		-
-			rawMessage: 'Parameter #3 $config of method Webauthn\Bundle\DependencyInjection\Factory\Security\WebauthnFactory::createAssertionControllersAndRoutes() expects array{failure_handler: string, authentication: array{enabled: bool, options_builder: string|null, options_handler: string, routes: array{host: string|null, options_method: string, options_path: string, result_method: string, result_path: string|null}}}, array{success_handler: string, failure_handler: string, authentication: array{enabled: bool, options_builder: string|null, options_handler: string, routes: array{host: string|null, options_method: string, options_path: string, result_method: string, result_path: string|null}}, registration: array{enabled: bool, options_builder: string|null, options_handler: string, hide_existing_credentials: bool, routes: array{host: string|null, options_method: string, options_path: string, result_method: string, result_path: string|null}}} given.'
-			identifier: argument.type
-			count: 1
-			path: ../src/symfony/src/DependencyInjection/Factory/Security/WebauthnFactory.php
-
-		-
-			rawMessage: 'Parameter #3 $config of method Webauthn\Bundle\DependencyInjection\Factory\Security\WebauthnFactory::createAttestationControllersAndRoutes() expects array{failure_handler: string, registration: array{enabled: bool, options_builder: string|null, options_handler: string, hide_existing_credentials: bool, routes: array{host: string|null, options_method: string, options_path: string, result_method: string, result_path: string|null}}}, array{success_handler: string, failure_handler: string, authentication: array{enabled: bool, options_builder: string|null, options_handler: string, routes: array{host: string|null, options_method: string, options_path: string, result_method: string, result_path: string|null}}, registration: array{enabled: bool, options_builder: string|null, options_handler: string, hide_existing_credentials: bool, routes: array{host: string|null, options_method: string, options_path: string, result_method: string, result_path: string|null}}} given.'
-			identifier: argument.type
-			count: 1
-			path: ../src/symfony/src/DependencyInjection/Factory/Security/WebauthnFactory.php
-
-		-
-			rawMessage: 'Parameter #3 $config of method Webauthn\Bundle\DependencyInjection\Factory\Security\WebauthnFactory::getAssertionOptionsBuilderId() expects array{options_builder: string|null}, array{enabled: true, options_builder: string|null, options_handler: string, routes: array{host: string|null, options_method: string, options_path: string, result_method: string, result_path: string|null}} given.'
-			identifier: argument.type
-			count: 1
-			path: ../src/symfony/src/DependencyInjection/Factory/Security/WebauthnFactory.php
-
-		-
-			rawMessage: 'Parameter #3 $config of method Webauthn\Bundle\DependencyInjection\Factory\Security\WebauthnFactory::getAttestationOptionsBuilderId() expects array{options_builder: string|null}, array{enabled: true, options_builder: string|null, options_handler: string, hide_existing_credentials: bool, routes: array{host: string|null, options_method: string, options_path: string, result_method: string, result_path: string|null}} given.'
-			identifier: argument.type
-			count: 1
-			path: ../src/symfony/src/DependencyInjection/Factory/Security/WebauthnFactory.php
-
-		-
 			rawMessage: Coalesce operator ?? is unnecessary because the left side is always set and the right side is null.
 			identifier: nullCoalesce.unnecessary
 			count: 3

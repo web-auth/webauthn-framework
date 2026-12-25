@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Webauthn\Bundle\Security\Guesser;
 
-use function in_array;
 use Psr\Container\ContainerInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpFoundation\Request;
@@ -23,11 +22,10 @@ use Webauthn\PublicKeyCredentialUserEntity;
  *
  * The user entity is found by the identifier of the signed-in user, and an identifier is unique within one user
  * provider only. A credential registered for the entity signs in the account that a user provider loads for the name of
- * the entity: the provider of each WebAuthn authenticator of the firewalls and, for the authenticators of the
- * application that use a WebAuthn passport, the provider of the firewall. When another authenticator has its own user
- * provider, the signed-in user can be a namesake of that account. The entity is therefore refused to a signed-in user
- * that is not the account one of these providers loads for it. A provider that does not know the name signs nobody in
- * and is ignored.
+ * the entity: for the authenticators of the application that use a WebAuthn passport, the provider of the firewall.
+ * When another authenticator has its own user provider, the signed-in user can be a namesake of that account. The
+ * entity is therefore refused to a signed-in user that is not the account this provider loads for it. A provider that
+ * does not know the name signs nobody in and is ignored.
  *
  * The signed-in user is the loaded account when both are the same object. Otherwise it decides itself when it
  * implements EquatableInterface. Otherwise one must be an instance of the class of the other, and both must have the
@@ -40,14 +38,12 @@ final readonly class CurrentUserEntityGuesser implements UserEntityGuesser
 {
     /**
      * @param ContainerInterface|null $firewallUserProviders the user provider of each firewall, by firewall name
-     * @param iterable<UserProviderInterface<UserInterface>> $passkeyUserProviders the user providers of the WebAuthn authenticators of the firewalls
      */
     public function __construct(
         private TokenStorageInterface $tokenStorage,
         private PublicKeyCredentialUserEntityRepositoryInterface $userEntityRepository,
         private ?Security $security = null,
         private ?ContainerInterface $firewallUserProviders = null,
-        private iterable $passkeyUserProviders = [],
     ) {
     }
 
@@ -57,34 +53,29 @@ final readonly class CurrentUserEntityGuesser implements UserEntityGuesser
         $user !== null || throw MissingUserEntityException::create('Unable to find the user entity');
         $userEntity = $this->userEntityRepository->findOneByUsername($user->getUserIdentifier());
         $userEntity !== null || throw MissingUserEntityException::create('Unable to find the user entity');
-        foreach ($this->getUserProviders($request) as $userProvider) {
-            $this->isAccountOf($user, $userEntity, $userProvider) || throw MissingUserEntityException::create(
-                'Unable to find the user entity'
-            );
-        }
+        $userProvider = $this->getUserProvider($request);
+        $userProvider === null || $this->isAccountOf(
+            $user,
+            $userEntity,
+            $userProvider
+        ) || throw MissingUserEntityException::create('Unable to find the user entity');
 
         return $userEntity;
     }
 
     /**
-     * @return list<UserProviderInterface<UserInterface>>
+     * @return UserProviderInterface<UserInterface>|null
      */
-    private function getUserProviders(Request $request): array
+    private function getUserProvider(Request $request): ?UserProviderInterface
     {
-        $userProviders = [];
-        foreach ($this->passkeyUserProviders as $userProvider) {
-            $userProviders[] = $userProvider;
-        }
         $firewallName = $this->security?->getFirewallConfig($request)?->getName();
-        if ($firewallName !== null && $this->firewallUserProviders?->has($firewallName) === true) {
-            /** @var UserProviderInterface<UserInterface> $userProvider */
-            $userProvider = $this->firewallUserProviders->get($firewallName);
-            if (! in_array($userProvider, $userProviders, true)) {
-                $userProviders[] = $userProvider;
-            }
+        if ($firewallName === null || $this->firewallUserProviders?->has($firewallName) !== true) {
+            return null;
         }
+        /** @var UserProviderInterface<UserInterface> $userProvider */
+        $userProvider = $this->firewallUserProviders->get($firewallName);
 
-        return $userProviders;
+        return $userProvider;
     }
 
     /**

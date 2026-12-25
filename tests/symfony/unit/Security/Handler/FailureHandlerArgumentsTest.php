@@ -14,7 +14,6 @@ use RuntimeException;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Throwable;
-use Webauthn\Bundle\Security\Handler\DefaultFailureHandler as FirewallFailureHandler;
 use Webauthn\Bundle\Security\Handler\FailureHandler;
 use Webauthn\Bundle\Service\DefaultFailureHandler as ControllerFailureHandler;
 use Webauthn\PublicKeyCredential;
@@ -67,7 +66,6 @@ final class FailureHandlerArgumentsTest extends TestCase
     {
         yield 'interface' => [FailureHandler::class];
         yield 'default handler of the controllers' => [ControllerFailureHandler::class];
-        yield 'default handler of the firewall' => [FirewallFailureHandler::class];
     }
 
     #[Test]
@@ -80,14 +78,5 @@ final class FailureHandlerArgumentsTest extends TestCase
 
         static::assertSame(Response::HTTP_BAD_REQUEST, $response->getStatusCode());
         static::assertSame('{"status":"error","errorMessage":"Invalid origin."}', $response->getContent());
-    }
-
-    #[Test]
-    public function theDefaultHandlerOfTheFirewallStillReportsTheError(): void
-    {
-        $response = (new FirewallFailureHandler())->onFailure(Request::create('/'));
-
-        static::assertSame(Response::HTTP_UNAUTHORIZED, $response->getStatusCode());
-        static::assertSame('{"status":"error","errorMessage":"Authentication failed"}', $response->getContent());
     }
 }

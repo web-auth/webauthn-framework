@@ -55,6 +55,9 @@ services:
   Webauthn\Tests\Bundle\Functional\HomeController:
     autowire: true
     tags: [ 'controller.service_arguments' ]
+  Webauthn\Tests\Bundle\Functional\RegistrationOptionsController:
+    autowire: true
+    tags: [ 'controller.service_arguments' ]
   Webauthn\Tests\Bundle\Functional\SecurityController:
     autowire: true
     tags: [ 'controller.service_arguments' ]
@@ -82,8 +85,6 @@ services:
       - '@mds_single_file_1'
   ### MDS ###
 
-  Webauthn\Tests\Bundle\Functional\FailureHandler: ~
-  Webauthn\Tests\Bundle\Functional\SuccessHandler: ~
   Webauthn\Tests\Bundle\Functional\CustomSessionStorage:
     arguments:
       - '@request_stack'
@@ -155,19 +156,6 @@ security:
     main:
       provider: default
       custom_authenticator: 'Webauthn\Tests\Bundle\Functional\WebauthnAuthenticator'
-      webauthn:
-        failure_handler: 'Webauthn\Tests\Bundle\Functional\FailureHandler'
-        success_handler: 'Webauthn\Tests\Bundle\Functional\SuccessHandler'
-        registration:
-          enabled: true
-          routes:
-            options_path: '/api/register/options'
-            result_path: '/api/register'
-        authentication:
-          enabled: true
-          routes:
-            options_path: '/api/login/options'
-            result_path: '/api/login'
       logout:
         path: /logout
         target: /
@@ -175,7 +163,6 @@ security:
   access_control:
     - { path: '^/devices/add',  roles: 'ROLE_USER', requires_channel: 'https' }
     - { path: '^/logout',  roles: 'PUBLIC_ACCESS' , requires_channel: 'https' }
-    - { path: '^/api/login',  roles: 'PUBLIC_ACCESS' , requires_channel: 'https' }
     - { path: '^/api/register',  roles: 'PUBLIC_ACCESS' , requires_channel: 'https' }
     - { path: '^/admin',  roles: 'ROLE_ADMIN', requires_channel: 'https' }
     - { path: '^/page',   roles: 'ROLE_USER', requires_channel: 'https' }

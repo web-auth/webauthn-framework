@@ -1,4 +1,0 @@
-services:
-  Webauthn\Bundle\Policy\ClientOverridePolicy:
-    arguments:
-      - [ ]

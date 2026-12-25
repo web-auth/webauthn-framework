@@ -16,7 +16,6 @@ use Webauthn\AuthenticatorAssertionResponseValidator;
 use Webauthn\AuthenticatorAttestationResponseValidator;
 use Webauthn\Bundle\DependencyInjection\Compiler\LoggerSetterCompilerPass;
 use Webauthn\Bundle\DependencyInjection\WebauthnExtension;
-use Webauthn\Bundle\Security\Http\Authenticator\WebauthnAuthenticator;
 use Webauthn\Counter\ThrowExceptionIfInvalid;
 
 /**
@@ -52,7 +51,6 @@ final class LoggerSetterCompilerPassTest extends AbstractCompilerPassTestCase
     public static function getClassList(): iterable
     {
         yield [WebauthnExtension::class];
-        yield [WebauthnAuthenticator::class];
         yield [AuthenticatorAssertionResponseValidator::class];
         yield [AuthenticatorAttestationResponseValidator::class];
         yield [AttestationObjectLoader::class];

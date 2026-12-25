@@ -12,11 +12,8 @@ use ReflectionNamedType;
 use function sprintf;
 use Webauthn\Bundle\Controller\AssertionResponseController;
 use Webauthn\Bundle\Controller\AttestationResponseController;
-use Webauthn\Bundle\CredentialOptionsBuilder\ProfileBasedCreationOptionsBuilder;
-use Webauthn\Bundle\CredentialOptionsBuilder\ProfileBasedRequestOptionsBuilder;
 use Webauthn\Bundle\Repository\CredentialRecordRepositoryInterface;
 use Webauthn\Bundle\Security\Authentication\WebauthnBadgeListener;
-use Webauthn\Bundle\Security\Http\Authenticator\WebauthnAuthenticator;
 
 /**
  * Issue #827: classes inside the bundle used to type-hint the legacy
@@ -33,7 +30,6 @@ final class Issue827RegressionTest extends TestCase
      */
     public static function bundleClassesExpectingCredentialRepository(): iterable
     {
-        yield 'WebauthnAuthenticator' => [WebauthnAuthenticator::class, 'publicKeyCredentialSourceRepository'];
         yield 'WebauthnBadgeListener' => [WebauthnBadgeListener::class, 'publicKeyCredentialSourceRepository'];
         yield 'AttestationResponseController' => [
             AttestationResponseController::class,
@@ -42,14 +38,6 @@ final class Issue827RegressionTest extends TestCase
         yield 'AssertionResponseController' => [
             AssertionResponseController::class,
             'publicKeyCredentialSourceRepository',
-        ];
-        yield 'ProfileBasedCreationOptionsBuilder' => [
-            ProfileBasedCreationOptionsBuilder::class,
-            'credentialSourceRepository',
-        ];
-        yield 'ProfileBasedRequestOptionsBuilder' => [
-            ProfileBasedRequestOptionsBuilder::class,
-            'credentialSourceRepository',
         ];
     }
 

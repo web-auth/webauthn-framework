@@ -29,15 +29,13 @@ use Webauthn\Bundle\Security\Storage\OptionsStorage;
 use Webauthn\CeremonyStep\CeremonyStepManagerFactory;
 
 /**
- * Documents the four user-provider resolution paths that the bundle exposes (issue #833 follow-up).
+ * Documents the three user-provider resolution paths that the bundle exposes (issue #833 follow-up).
  *
  * Path 1: badge created with an explicit `userLoader` callback → priority over anything else.
- * Path 2: built-in `webauthn:` firewall → uses the firewall's `provider:` config (covered by a
- *         dedicated integration test on the security factory wiring, see WebauthnFactoryFirewallProviderTest).
- * Path 3: badge created without `userLoader` → the passport also registers the badge as its `UserBadge`,
+ * Path 2: badge created without `userLoader` → the passport also registers the badge as its `UserBadge`,
  *         so the `UserProviderListener` of the firewall installs the firewall's `provider:` (end to end in
  *         MultipleUserProvidersTest).
- * Path 4: no loader installed by then → listener falls back to the injected
+ * Path 3: no loader installed by then → listener falls back to the injected
  *         `UserProviderInterface` (currently `security.user_providers`).
  *
  * @internal
@@ -180,7 +178,7 @@ final class WebauthnBadgeListenerUserProviderTest extends TestCase
     }
 
     /**
-     * Provider that returns a fixed user — used on Path 3 to assert the loader installed by the
+     * Provider that returns a fixed user — used on Paths 2 and 3 to assert the loader installed by the
      * listener actually invokes the injected provider.
      */
     private function capturingUserProvider(UserInterface $user): UserProviderInterface

@@ -14,8 +14,8 @@ use Webauthn\SecurePaymentConfirmation\SpcContext;
  * `$ceremonyOrigin` records the origin the ceremony was started on, so that the response can be checked against that
  * single origin instead of the whole allow list.
  *
- * `$scope` names the endpoint that issued the options: `firewall.<firewall name>` for the firewall, or the scope of
- * the options helper, `helpers` unless the application narrows it. A result endpoint bound to a scope refuses an item
+ * `$scope` names the endpoint that issued the options: the scope of the options helper, `helpers` unless the
+ * application narrows it. A result endpoint bound to a scope refuses an item
  * issued under another one, so that a challenge obtained from one endpoint cannot be redeemed against the requirements
  * of another (user verification, attestation conveyance, allowed credentials). An item stored without scope, for
  * instance by application code, is accepted as before.
