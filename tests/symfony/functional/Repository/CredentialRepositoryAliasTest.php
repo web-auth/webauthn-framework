@@ -11,13 +11,12 @@ use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\ArrayInput;
 use Symfony\Component\Console\Output\BufferedOutput;
 use Webauthn\Bundle\Repository\CredentialRecordRepositoryInterface;
-use Webauthn\Bundle\Repository\PublicKeyCredentialSourceRepositoryInterface;
 use Webauthn\Tests\Bundle\Functional\CredentialRecordAppKernel;
 use Webauthn\Tests\Bundle\Functional\CredentialRecordRepository;
 
 /**
- * Issue #938: the BC alias on the deprecated PublicKeyCredentialSourceRepositoryInterface made the container invalid
- * for applications whose repository only implements CredentialRecordRepositoryInterface.
+ * Issue #938: the BC alias on the legacy PublicKeyCredentialSourceRepositoryInterface, removed in 6.0.0, made the
+ * container invalid for applications whose repository only implements CredentialRecordRepositoryInterface.
  *
  * @see https://github.com/web-auth/webauthn-framework/issues/938
  * @internal
@@ -43,7 +42,7 @@ final class CredentialRepositoryAliasTest extends KernelTestCase
     }
 
     #[Test]
-    public function theDeprecatedInterfaceIsNotAliasedWhenTheRepositoryDoesNotImplementIt(): void
+    public function theRepositoryIsAliasedToTheCredentialRecordRepositoryInterface(): void
     {
         // Given
         static::bootKernel();
@@ -54,7 +53,6 @@ final class CredentialRepositoryAliasTest extends KernelTestCase
             CredentialRecordRepository::class,
             $container->get(CredentialRecordRepositoryInterface::class)
         );
-        static::assertFalse($container->has(PublicKeyCredentialSourceRepositoryInterface::class));
     }
 
     protected static function getKernelClass(): string

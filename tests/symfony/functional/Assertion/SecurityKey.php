@@ -14,8 +14,8 @@ use RuntimeException;
 use const STR_PAD_LEFT;
 use Symfony\Component\Uid\Uuid;
 use Webauthn\AttestationStatement\AttestationStatement;
+use Webauthn\CredentialRecord;
 use Webauthn\PublicKeyCredentialDescriptor;
-use Webauthn\PublicKeyCredentialSource;
 use Webauthn\TrustPath\EmptyTrustPath;
 
 /**
@@ -54,7 +54,7 @@ final readonly class SecurityKey
      * Its public key is the COSE map {1 (kty): 2 (EC2), 3 (alg): -7 (ES256), -1 (crv): 1 (P-256), -2 (x), -3 (y)},
      * with both coordinates left-padded to 32 bytes.
      */
-    public function credentialRecordFor(string $userHandle): PublicKeyCredentialSource
+    public function credentialRecordFor(string $userHandle): CredentialRecord
     {
         $details = openssl_pkey_get_details($this->privateKey);
         $details !== false || throw new RuntimeException('Unable to read the public key.');
@@ -62,7 +62,7 @@ final readonly class SecurityKey
             . "\x21\x58\x20" . str_pad((string) $details['ec']['x'], 32, "\0", STR_PAD_LEFT)
             . "\x22\x58\x20" . str_pad((string) $details['ec']['y'], 32, "\0", STR_PAD_LEFT);
 
-        return new PublicKeyCredentialSource(
+        return new CredentialRecord(
             $this->credentialId,
             PublicKeyCredentialDescriptor::CREDENTIAL_TYPE_PUBLIC_KEY,
             [],

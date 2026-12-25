@@ -8,7 +8,6 @@ use PHPUnit\Framework\Attributes\Test;
 use Symfony\Component\Uid\Uuid;
 use Webauthn\CredentialRecord;
 use Webauthn\PublicKeyCredentialDescriptor;
-use Webauthn\PublicKeyCredentialSource;
 use Webauthn\Tests\AbstractTestCase;
 use Webauthn\TrustPath\EmptyTrustPath;
 use Webauthn\Util\CredentialRecordConverter;
@@ -19,7 +18,7 @@ use Webauthn\Util\CredentialRecordConverter;
 final class CredentialRecordConverterTest extends AbstractTestCase
 {
     #[Test]
-    public function canConvertPublicKeyCredentialSourceToCredentialRecord(): void
+    public function canConvertASubclassToCredentialRecord(): void
     {
         $credentialId = 'test-credential-id';
         $userHandle = 'test-user-handle';
@@ -28,7 +27,7 @@ final class CredentialRecordConverterTest extends AbstractTestCase
         $publicKey = 'test-public-key';
         $transports = ['usb', 'nfc'];
 
-        $pkcs = new PublicKeyCredentialSource(
+        $subclass = new ApplicationCredentialRecord(
             $credentialId,
             PublicKeyCredentialDescriptor::CREDENTIAL_TYPE_PUBLIC_KEY,
             $transports,
@@ -47,9 +46,9 @@ final class CredentialRecordConverterTest extends AbstractTestCase
             'example.com'
         );
 
-        $credentialRecord = CredentialRecordConverter::toCredentialRecord($pkcs);
+        $credentialRecord = CredentialRecordConverter::toCredentialRecord($subclass);
 
-        static::assertInstanceOf(CredentialRecord::class, $credentialRecord);
+        static::assertSame(CredentialRecord::class, $credentialRecord::class);
         static::assertSame($credentialId, $credentialRecord->publicKeyCredentialId);
         static::assertSame(PublicKeyCredentialDescriptor::CREDENTIAL_TYPE_PUBLIC_KEY, $credentialRecord->type);
         static::assertSame($transports, $credentialRecord->transports);
@@ -69,59 +68,9 @@ final class CredentialRecordConverterTest extends AbstractTestCase
     }
 
     #[Test]
-    public function canConvertCredentialRecordToPublicKeyCredentialSource(): void
+    public function canConvertArrayOfSubclassesToCredentialRecords(): void
     {
-        $credentialId = 'test-credential-id';
-        $userHandle = 'test-user-handle';
-        $counter = 42;
-        $aaguid = Uuid::v4();
-        $publicKey = 'test-public-key';
-        $transports = ['usb', 'nfc'];
-
-        $credentialRecord = CredentialRecord::create(
-            $credentialId,
-            PublicKeyCredentialDescriptor::CREDENTIAL_TYPE_PUBLIC_KEY,
-            $transports,
-            'none',
-            EmptyTrustPath::create(),
-            $aaguid,
-            $publicKey,
-            $userHandle,
-            $counter,
-            [
-                'custom' => 'data',
-            ],
-            true,
-            false,
-            true,
-            'example.com'
-        );
-
-        $pkcs = CredentialRecordConverter::toPublicKeyCredentialSource($credentialRecord);
-
-        static::assertInstanceOf(PublicKeyCredentialSource::class, $pkcs);
-        static::assertSame($credentialId, $pkcs->publicKeyCredentialId);
-        static::assertSame(PublicKeyCredentialDescriptor::CREDENTIAL_TYPE_PUBLIC_KEY, $pkcs->type);
-        static::assertSame($transports, $pkcs->transports);
-        static::assertSame('none', $pkcs->attestationType);
-        static::assertInstanceOf(EmptyTrustPath::class, $pkcs->trustPath);
-        static::assertSame($aaguid, $pkcs->aaguid);
-        static::assertSame($publicKey, $pkcs->credentialPublicKey);
-        static::assertSame($userHandle, $pkcs->userHandle);
-        static::assertSame($counter, $pkcs->counter);
-        static::assertSame([
-            'custom' => 'data',
-        ], $pkcs->otherUI);
-        static::assertTrue($pkcs->backupEligible);
-        static::assertFalse($pkcs->backupStatus);
-        static::assertTrue($pkcs->uvInitialized);
-        static::assertSame('example.com', $pkcs->rpId);
-    }
-
-    #[Test]
-    public function canConvertArrayOfPublicKeyCredentialSourcesToCredentialRecords(): void
-    {
-        $pkcs1 = new PublicKeyCredentialSource(
+        $subclass1 = new ApplicationCredentialRecord(
             'id1',
             PublicKeyCredentialDescriptor::CREDENTIAL_TYPE_PUBLIC_KEY,
             [],
@@ -133,7 +82,7 @@ final class CredentialRecordConverterTest extends AbstractTestCase
             1
         );
 
-        $pkcs2 = new PublicKeyCredentialSource(
+        $subclass2 = new ApplicationCredentialRecord(
             'id2',
             PublicKeyCredentialDescriptor::CREDENTIAL_TYPE_PUBLIC_KEY,
             [],
@@ -145,49 +94,13 @@ final class CredentialRecordConverterTest extends AbstractTestCase
             2
         );
 
-        $sources = [$pkcs1, $pkcs2];
+        $sources = [$subclass1, $subclass2];
         $records = CredentialRecordConverter::toCredentialRecords($sources);
 
         static::assertCount(2, $records);
         static::assertContainsOnlyInstancesOf(CredentialRecord::class, $records);
         static::assertSame('id1', $records[0]->publicKeyCredentialId);
         static::assertSame('id2', $records[1]->publicKeyCredentialId);
-    }
-
-    #[Test]
-    public function canConvertArrayOfCredentialRecordsToPublicKeyCredentialSources(): void
-    {
-        $cr1 = CredentialRecord::create(
-            'id1',
-            PublicKeyCredentialDescriptor::CREDENTIAL_TYPE_PUBLIC_KEY,
-            [],
-            'none',
-            EmptyTrustPath::create(),
-            Uuid::v4(),
-            'key1',
-            'user1',
-            1
-        );
-
-        $cr2 = CredentialRecord::create(
-            'id2',
-            PublicKeyCredentialDescriptor::CREDENTIAL_TYPE_PUBLIC_KEY,
-            [],
-            'none',
-            EmptyTrustPath::create(),
-            Uuid::v4(),
-            'key2',
-            'user2',
-            2
-        );
-
-        $records = [$cr1, $cr2];
-        $sources = CredentialRecordConverter::toPublicKeyCredentialSources($records);
-
-        static::assertCount(2, $sources);
-        static::assertContainsOnlyInstancesOf(PublicKeyCredentialSource::class, $sources);
-        static::assertSame('id1', $sources[0]->publicKeyCredentialId);
-        static::assertSame('id2', $sources[1]->publicKeyCredentialId);
     }
 
     #[Test]
@@ -206,8 +119,7 @@ final class CredentialRecordConverterTest extends AbstractTestCase
             ],
         ];
 
-        // Create PKCS -> convert to CR -> convert back to PKCS
-        $originalPkcs = new PublicKeyCredentialSource(
+        $original = new ApplicationCredentialRecord(
             $credentialId,
             PublicKeyCredentialDescriptor::CREDENTIAL_TYPE_PUBLIC_KEY,
             $transports,
@@ -223,28 +135,27 @@ final class CredentialRecordConverterTest extends AbstractTestCase
             false
         );
 
-        $credentialRecord = CredentialRecordConverter::toCredentialRecord($originalPkcs);
-        $convertedPkcs = CredentialRecordConverter::toPublicKeyCredentialSource($credentialRecord);
+        $converted = CredentialRecordConverter::toCredentialRecord($original);
 
-        static::assertSame($originalPkcs->publicKeyCredentialId, $convertedPkcs->publicKeyCredentialId);
-        static::assertSame($originalPkcs->type, $convertedPkcs->type);
-        static::assertSame($originalPkcs->transports, $convertedPkcs->transports);
-        static::assertSame($originalPkcs->attestationType, $convertedPkcs->attestationType);
-        static::assertEquals($originalPkcs->trustPath, $convertedPkcs->trustPath);
-        static::assertSame($originalPkcs->aaguid, $convertedPkcs->aaguid);
-        static::assertSame($originalPkcs->credentialPublicKey, $convertedPkcs->credentialPublicKey);
-        static::assertSame($originalPkcs->userHandle, $convertedPkcs->userHandle);
-        static::assertSame($originalPkcs->counter, $convertedPkcs->counter);
-        static::assertSame($originalPkcs->otherUI, $convertedPkcs->otherUI);
-        static::assertSame($originalPkcs->backupEligible, $convertedPkcs->backupEligible);
-        static::assertSame($originalPkcs->backupStatus, $convertedPkcs->backupStatus);
-        static::assertSame($originalPkcs->uvInitialized, $convertedPkcs->uvInitialized);
+        static::assertSame($original->publicKeyCredentialId, $converted->publicKeyCredentialId);
+        static::assertSame($original->type, $converted->type);
+        static::assertSame($original->transports, $converted->transports);
+        static::assertSame($original->attestationType, $converted->attestationType);
+        static::assertEquals($original->trustPath, $converted->trustPath);
+        static::assertSame($original->aaguid, $converted->aaguid);
+        static::assertSame($original->credentialPublicKey, $converted->credentialPublicKey);
+        static::assertSame($original->userHandle, $converted->userHandle);
+        static::assertSame($original->counter, $converted->counter);
+        static::assertSame($original->otherUI, $converted->otherUI);
+        static::assertSame($original->backupEligible, $converted->backupEligible);
+        static::assertSame($original->backupStatus, $converted->backupStatus);
+        static::assertSame($original->uvInitialized, $converted->uvInitialized);
     }
 
     #[Test]
     public function conversionHandlesNullValues(): void
     {
-        $pkcs = new PublicKeyCredentialSource(
+        $subclass = new ApplicationCredentialRecord(
             'id',
             PublicKeyCredentialDescriptor::CREDENTIAL_TYPE_PUBLIC_KEY,
             [],
@@ -256,18 +167,11 @@ final class CredentialRecordConverterTest extends AbstractTestCase
             0
         );
 
-        $credentialRecord = CredentialRecordConverter::toCredentialRecord($pkcs);
+        $credentialRecord = CredentialRecordConverter::toCredentialRecord($subclass);
 
         static::assertNull($credentialRecord->otherUI);
         static::assertNull($credentialRecord->backupEligible);
         static::assertNull($credentialRecord->backupStatus);
         static::assertNull($credentialRecord->uvInitialized);
-
-        $convertedPkcs = CredentialRecordConverter::toPublicKeyCredentialSource($credentialRecord);
-
-        static::assertNull($convertedPkcs->otherUI);
-        static::assertNull($convertedPkcs->backupEligible);
-        static::assertNull($convertedPkcs->backupStatus);
-        static::assertNull($convertedPkcs->uvInitialized);
     }
 }

@@ -61,7 +61,6 @@ final readonly class WebauthnSerializerFactory
             new PublicKeyCredentialDenormalizer(),
             new PublicKeyCredentialOptionsDenormalizer(),
             new CredentialRecordDenormalizer(),
-            new PublicKeyCredentialSourceDenormalizer(),
             new PublicKeyCredentialRpEntityDenormalizer(),
             new PublicKeyCredentialUserEntityDenormalizer(),
             new SignalAllAcceptedCredentialsDenormalizer(),
