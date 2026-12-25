@@ -30,7 +30,7 @@
         },
         "rp": {
             "id": "payment.example.test",
-            "name": "SPC test RP"
+            "name": "payment.example.test"
         },
         "user": {
             "id": "aosjNx9-rEK7EMnwPWdovxv8t6Aqa0L3ZRkCcy7MTsdAxRxybTn8440qTAjRIO0mIAorLhXnmhdfzACE6F2rpw",

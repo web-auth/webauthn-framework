@@ -100,7 +100,7 @@ final class NullAaguidAttestationTest extends AbstractTestCase
     private static function creationOptions(): PublicKeyCredentialCreationOptions
     {
         return PublicKeyCredentialCreationOptions::create(
-            PublicKeyCredentialRpEntity::create('', 'localhost'),
+            PublicKeyCredentialRpEntity::create('localhost'),
             PublicKeyCredentialUserEntity::create('test@foo.com', random_bytes(64), 'Test PublicKeyCredentialUserEntity'),
             random_bytes(32),
             [],

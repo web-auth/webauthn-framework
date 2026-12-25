@@ -159,7 +159,7 @@ final class FullySpecifiedAlgorithmTest extends AbstractTestCase
     private function createCreationOptions(array $pubKeyCredParams): PublicKeyCredentialCreationOptions
     {
         return PublicKeyCredentialCreationOptions::create(
-            PublicKeyCredentialRpEntity::create('My Application', 'localhost'),
+            PublicKeyCredentialRpEntity::create('localhost'),
             PublicKeyCredentialUserEntity::create('test@foo.com', Base64UrlSafe::decode('Zm9v', true), 'Test User'),
             base64_decode(self::CREATION_CHALLENGE, true),
             $pubKeyCredParams

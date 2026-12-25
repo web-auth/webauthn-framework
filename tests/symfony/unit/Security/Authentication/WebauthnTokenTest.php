@@ -26,7 +26,7 @@ final class WebauthnTokenTest extends TestCase
         $token = new WebauthnToken(
             $userEntity,
             PublicKeyCredentialCreationOptions::create(
-                PublicKeyCredentialRpEntity::create('', 'localhost'),
+                PublicKeyCredentialRpEntity::create('localhost'),
                 $userEntity,
                 'challenge'
             ),
@@ -70,7 +70,7 @@ final class WebauthnTokenTest extends TestCase
         $token = new WebauthnToken(
             $userEntity,
             PublicKeyCredentialCreationOptions::create(
-                PublicKeyCredentialRpEntity::create('', 'localhost'),
+                PublicKeyCredentialRpEntity::create('localhost'),
                 $userEntity,
                 'challenge'
             ),

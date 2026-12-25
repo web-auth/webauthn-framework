@@ -37,7 +37,6 @@ final class Issue1064RegressionTest extends TestCase
         $options = $factory->create('default', $this->userEntity());
 
         static::assertSame('app.example.org', $options->rp->id);
-        static::assertSame('', $options->rp->name);
         static::assertSame([
             'id' => 'app.example.org',
             'name' => 'app.example.org',

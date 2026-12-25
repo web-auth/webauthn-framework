@@ -111,7 +111,7 @@ final class AttestationCertificateEntryTest extends AbstractTestCase
     private static function creationOptions(): PublicKeyCredentialCreationOptions
     {
         return PublicKeyCredentialCreationOptions::create(
-            PublicKeyCredentialRpEntity::create('My application', 'localhost'),
+            PublicKeyCredentialRpEntity::create('localhost'),
             PublicKeyCredentialUserEntity::create('mallory', random_bytes(32), 'Mallory'),
             random_bytes(32),
             [],

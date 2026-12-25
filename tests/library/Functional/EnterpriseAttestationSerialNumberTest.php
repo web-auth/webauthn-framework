@@ -90,7 +90,7 @@ final class EnterpriseAttestationSerialNumberTest extends AbstractTestCase
     private function creationOptions(string $attestation): PublicKeyCredentialCreationOptions
     {
         return PublicKeyCredentialCreationOptions::create(
-            PublicKeyCredentialRpEntity::create('', 'localhost'),
+            PublicKeyCredentialRpEntity::create('localhost'),
             PublicKeyCredentialUserEntity::create('john.doe', 'user-handle', 'John Doe'),
             random_bytes(32),
             attestation: $attestation

@@ -70,7 +70,7 @@ final class SpcRegistrationFixture
         $algorithm = PublicKeyCredentialParameters::createPk(Algorithms::COSE_ALGORITHM_ES256);
 
         return PublicKeyCredentialCreationOptions::create(
-            PublicKeyCredentialRpEntity::create('Test RP', self::RP_ID),
+            PublicKeyCredentialRpEntity::create(self::RP_ID),
             PublicKeyCredentialUserEntity::create('example', $userHandle, 'Example User'),
             $challenge,
             [$algorithm],
