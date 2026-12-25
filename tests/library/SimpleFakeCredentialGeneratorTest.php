@@ -6,10 +6,10 @@ namespace Webauthn\Tests;
 
 use function count;
 use const E_USER_DEPRECATED;
+use InvalidArgumentException;
 use const JSON_THROW_ON_ERROR;
 use function ord;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use function sprintf;
@@ -26,6 +26,8 @@ use Webauthn\UsernameNormalizer;
  */
 final class SimpleFakeCredentialGeneratorTest extends TestCase
 {
+    private const EMPTY_SECRET_REFUSAL = 'The secret of "Webauthn\\SimpleFakeCredentialGenerator" must not be empty. With an empty secret, the fake credentials depend only on the username and become predictable, which lets an unauthenticated requester tell fake responses from real ones and defeats the username enumeration protection. Provide a non-empty secret, for example the application secret.';
+
     #[Test]
     public function theGeneratedListIsDeterministicForTheSameUsernameAndSecret(): void
     {
@@ -217,47 +219,33 @@ final class SimpleFakeCredentialGeneratorTest extends TestCase
         );
     }
 
-    /**
-     * Documents the vulnerable behaviour the fix warns about: with an empty secret the list is
-     * fully predictable from the public username. Kept as a guard so the relationship between the
-     * secret and the output stays explicit.
-     */
     #[Test]
-    #[Group('legacy')]
-    public function anEmptySecretMakesTheListReproducibleFromTheUsernameAlone(): void
+    public function itRefusesAnEmptySecret(): void
     {
-        $request = Request::create('https://example.com');
-        $username = 'alice@example.com';
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage(self::EMPTY_SECRET_REFUSAL);
 
-        $generator = $this->withSuppressedDeprecations(
-            static fn (): SimpleFakeCredentialGenerator => new SimpleFakeCredentialGenerator()
-        );
-        $serverList = $this->asArrays($generator->generate($request, $username));
-
-        $attackerList = $this->recomputeAssumingEmptySecret($username);
-
-        static::assertEquals($attackerList, $serverList);
+        new SimpleFakeCredentialGenerator(null, '');
     }
 
     #[Test]
-    #[Group('legacy')]
-    public function itTriggersADeprecationWhenInstantiatedWithoutASecret(): void
+    public function itRefusesToBeInstantiatedWithoutASecret(): void
     {
-        $messages = [];
-        set_error_handler(static function (int $type, string $message) use (&$messages): bool {
-            $messages[] = $message;
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage(self::EMPTY_SECRET_REFUSAL);
 
-            return true;
-        }, E_USER_DEPRECATED);
+        new SimpleFakeCredentialGenerator();
+    }
 
-        try {
-            new SimpleFakeCredentialGenerator();
-        } finally {
-            restore_error_handler();
-        }
+    /**
+     * "0" is a falsy string in PHP: a check written with empty() would refuse it.
+     */
+    #[Test]
+    public function itAcceptsASecretOfASingleCharacter(): void
+    {
+        $generator = new SimpleFakeCredentialGenerator(null, '0');
 
-        static::assertCount(1, $messages);
-        static::assertStringContainsString('without a secret is deprecated', $messages[0]);
+        static::assertNotSame([], $generator->generate(Request::create('https://example.com'), 'alice@example.com'));
     }
 
     #[Test]
@@ -326,19 +314,5 @@ final class SimpleFakeCredentialGeneratorTest extends TestCase
         }
 
         return $credentials;
-    }
-
-    /**
-     * @param callable():SimpleFakeCredentialGenerator $factory
-     */
-    private function withSuppressedDeprecations(callable $factory): SimpleFakeCredentialGenerator
-    {
-        set_error_handler(static fn (): bool => true, E_USER_DEPRECATED);
-
-        try {
-            return $factory();
-        } finally {
-            restore_error_handler();
-        }
     }
 }
