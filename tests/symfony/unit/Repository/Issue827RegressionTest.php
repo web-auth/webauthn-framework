@@ -10,9 +10,7 @@ use PHPUnit\Framework\TestCase;
 use ReflectionMethod;
 use ReflectionNamedType;
 use function sprintf;
-use Webauthn\Bundle\Controller\AssertionControllerFactory;
 use Webauthn\Bundle\Controller\AssertionResponseController;
-use Webauthn\Bundle\Controller\AttestationControllerFactory;
 use Webauthn\Bundle\Controller\AttestationResponseController;
 use Webauthn\Bundle\CredentialOptionsBuilder\ProfileBasedCreationOptionsBuilder;
 use Webauthn\Bundle\CredentialOptionsBuilder\ProfileBasedRequestOptionsBuilder;
@@ -43,14 +41,6 @@ final class Issue827RegressionTest extends TestCase
         ];
         yield 'AssertionResponseController' => [
             AssertionResponseController::class,
-            'publicKeyCredentialSourceRepository',
-        ];
-        yield 'AttestationControllerFactory' => [
-            AttestationControllerFactory::class,
-            'publicKeyCredentialSourceRepository',
-        ];
-        yield 'AssertionControllerFactory' => [
-            AssertionControllerFactory::class,
             'publicKeyCredentialSourceRepository',
         ];
         yield 'ProfileBasedCreationOptionsBuilder' => [

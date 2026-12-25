@@ -9,48 +9,26 @@ use function class_exists;
 use Cose\Algorithm\Algorithm;
 use Doctrine\ORM\Event\LoadClassMetadataEventArgs;
 use function is_array;
-use function sprintf;
 use Symfony\Component\Config\Definition\ConfigurationInterface;
 use Symfony\Component\Config\Definition\Processor;
 use Symfony\Component\Config\FileLocator;
 use Symfony\Component\Config\Loader\FileLoader;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
-use Symfony\Component\DependencyInjection\ContainerInterface;
-use Symfony\Component\DependencyInjection\Definition;
 use Symfony\Component\DependencyInjection\Extension\Extension;
 use Symfony\Component\DependencyInjection\Extension\PrependExtensionInterface;
 use Symfony\Component\DependencyInjection\Loader\PhpFileLoader;
-use Symfony\Component\DependencyInjection\Reference;
-use Symfony\Component\Serializer\SerializerInterface;
-use Symfony\Component\Validator\Validator\ValidatorInterface;
 use Webauthn\AttestationStatement\AttestationStatementSupport;
 use Webauthn\AuthenticationExtensions\ExtensionOutputChecker;
-use Webauthn\AuthenticatorAssertionResponseValidator;
-use Webauthn\AuthenticatorAttestationResponseValidator;
-use Webauthn\Bundle\Controller\AssertionControllerFactory;
-use Webauthn\Bundle\Controller\AssertionRequestController;
-use Webauthn\Bundle\Controller\AssertionResponseController;
-use Webauthn\Bundle\Controller\AttestationControllerFactory;
-use Webauthn\Bundle\Controller\AttestationRequestController;
-use Webauthn\Bundle\Controller\AttestationResponseController;
-use Webauthn\Bundle\CredentialOptionsBuilder\ProfileBasedCreationOptionsBuilder;
-use Webauthn\Bundle\CredentialOptionsBuilder\ProfileBasedRequestOptionsBuilder;
 use Webauthn\Bundle\DependencyInjection\Compiler\AttestationStatementSupportCompilerPass;
 use Webauthn\Bundle\DependencyInjection\Compiler\CoseAlgorithmCompilerPass;
-use Webauthn\Bundle\DependencyInjection\Compiler\DynamicRouteCompilerPass;
 use Webauthn\Bundle\DependencyInjection\Compiler\EventDispatcherSetterCompilerPass;
 use Webauthn\Bundle\DependencyInjection\Compiler\ExtensionOutputCheckerCompilerPass;
 use Webauthn\Bundle\DependencyInjection\Compiler\LoggerSetterCompilerPass;
 use Webauthn\Bundle\Doctrine\Type as DbalType;
 use Webauthn\Bundle\Doctrine\UnmappedEntityListener;
-use Webauthn\Bundle\Policy\ClientOverridePolicy;
 use Webauthn\Bundle\Repository\CredentialRecordRepositoryInterface;
 use Webauthn\Bundle\Repository\PublicKeyCredentialUserEntityRepositoryInterface;
 use Webauthn\Bundle\Security\Storage\OptionsStorage;
-use Webauthn\Bundle\Service\PublicKeyCredentialCreationOptionsFactory;
-use Webauthn\Bundle\Service\PublicKeyCredentialRequestOptionsFactory;
-use Webauthn\CeremonyStep\CeremonyStepManager;
-use Webauthn\CeremonyStep\CeremonyStepManagerFactory;
 use Webauthn\CeremonyStep\TopOriginValidator;
 use Webauthn\Counter\CounterChecker;
 use Webauthn\Event\CanDispatchEvents;
@@ -76,7 +54,7 @@ final class WebauthnExtension extends Extension implements PrependExtensionInter
     public function load(array $configs, ContainerBuilder $container): void
     {
         $processor = new Processor();
-        /** @var array{options_storage: string, ceremony_origin_pinning: bool, related_origins: array{origins: array<string>, public_suffix_resolver: string|null, label_limit_check: bool}, event_dispatcher: string, clock: string, top_origin_validator: string|null, http_client: string, logger: string, fake_credential_generator: string, credential_repository: string, user_repository: string, counter_checker: string, metadata: array{enabled: bool, mds_repository: string, status_report_repository: string, certificate_chain_checker: string, require_statement: bool, enterprise_attestation_trust_anchors: array<string>}, controllers: array{enabled: bool, creation?: array<string, array{options_builder: string|null, profile: string, user_entity_guesser: string, options_handler: string, failure_handler: string, success_handler: string, hide_existing_credentials: bool, options_method: string, options_path: string, result_method: string, result_path: string|null, host: string|null}>, request?: array<string, array{options_builder: string|null, profile: string, options_handler: string, failure_handler: string, success_handler: string, options_method: string, options_path: string, result_method: string, result_path: string|null, host: string|null}>}, creation_profiles: array<string, mixed>, request_profiles: array<string, mixed>, client_override_policy: array<string, mixed>, passkey_endpoints: array{enabled: bool, enroll: string|array<string, mixed>|null, manage: string|array<string, mixed>|null, prf_usage_details: string|array<string, mixed>|null}} $config */
+        /** @var array{options_storage: string, ceremony_origin_pinning: bool, related_origins: array{origins: array<string>, public_suffix_resolver: string|null, label_limit_check: bool}, event_dispatcher: string, clock: string, top_origin_validator: string|null, http_client: string, logger: string, fake_credential_generator: string, credential_repository: string, user_repository: string, counter_checker: string, metadata: array{enabled: bool, mds_repository: string, status_report_repository: string, certificate_chain_checker: string, require_statement: bool, enterprise_attestation_trust_anchors: array<string>}, creation_profiles: array<string, mixed>, request_profiles: array<string, mixed>, client_override_policy: array<string, mixed>, passkey_endpoints: array{enabled: bool, enroll: string|array<string, mixed>|null, manage: string|array<string, mixed>|null, prf_usage_details: string|array<string, mixed>|null}} $config */
         $config = $processor->processConfiguration($this->getConfiguration($configs, $container), $configs);
 
         $container->registerForAutoconfiguration(AttestationStatementSupport::class)->addTag(
@@ -118,7 +96,6 @@ final class WebauthnExtension extends Extension implements PrependExtensionInter
 
         $loader = new PhpFileLoader($container, new FileLocator(__DIR__ . '/../Resources/config/'));
         $this->loadMetadataServices($container, $loader, $config['metadata']);
-        $this->loadControllersSupport($container, $config['controllers']);
 
         $container->setParameter('webauthn.creation_profiles', $config['creation_profiles']);
         $container->setParameter('webauthn.request_profiles', $config['request_profiles']);
@@ -184,206 +161,6 @@ final class WebauthnExtension extends Extension implements PrependExtensionInter
     }
 
     /**
-     * @param array{enabled: bool, creation?: array<string, mixed>, request?: array<string, mixed>} $config
-     */
-    private function loadControllersSupport(ContainerBuilder $container, array $config): void
-    {
-        if ($config['enabled'] === false) {
-            return;
-        }
-
-        /** @var array<string, array{options_builder: string|null, profile: string, user_entity_guesser: string, options_handler: string, failure_handler: string, success_handler: string, hide_existing_credentials: bool, options_method: string, options_path: string, result_method: string, result_path: string|null, host: string|null}> $creation */
-        $creation = $config['creation'] ?? [];
-        /** @var array<string, array{options_builder: string|null, profile: string, options_handler: string, failure_handler: string, success_handler: string, options_method: string, options_path: string, result_method: string, result_path: string|null, host: string|null}> $request */
-        $request = $config['request'] ?? [];
-        $this->loadCreationControllersSupport($container, $creation);
-        $this->loadRequestControllersSupport($container, $request);
-    }
-
-    /**
-     * @param array<string, array{options_builder: string|null, profile: string, user_entity_guesser: string, options_handler: string, failure_handler: string, success_handler: string, hide_existing_credentials: bool, options_method: string, options_path: string, result_method: string, result_path: string|null, host: string|null}> $config
-     */
-    private function loadCreationControllersSupport(ContainerBuilder $container, array $config): void
-    {
-        foreach ($config as $name => $creationConfig) {
-            $optionsScope = sprintf('controllers.creation.%s', $name);
-            if ($creationConfig['options_builder'] !== null) {
-                $creationOptionsBuilderId = $creationConfig['options_builder'];
-            } else {
-                $creationOptionsBuilderId = sprintf('webauthn.controller.creation.options_builder.%s', $name);
-                $creationOptionsBuilder = (new Definition(ProfileBasedCreationOptionsBuilder::class))
-                    ->setArguments([
-                        new Reference(SerializerInterface::class),
-                        new Reference(ValidatorInterface::class),
-                        new Reference(CredentialRecordRepositoryInterface::class),
-                        new Reference(PublicKeyCredentialCreationOptionsFactory::class),
-                        $creationConfig['profile'],
-                        new Reference(ClientOverridePolicy::class),
-                    ]);
-                $container->setDefinition($creationOptionsBuilderId, $creationOptionsBuilder);
-            }
-
-            $attestationRequestControllerId = sprintf('webauthn.controller.creation.request.%s', $name);
-            $attestationRequestController = (new Definition(AttestationRequestController::class))
-                ->setFactory([new Reference(AttestationControllerFactory::class), 'createRequestController'])
-                ->setArguments([
-                    new Reference($creationOptionsBuilderId),
-                    new Reference($creationConfig['user_entity_guesser']),
-                    new Reference($creationConfig['options_handler']),
-                    new Reference($creationConfig['failure_handler']),
-                    $creationConfig['hide_existing_credentials'] ?? false,
-                    $optionsScope,
-                ])
-                ->addTag(DynamicRouteCompilerPass::TAG, [
-                    'method' => $creationConfig['options_method'],
-                    'path' => $creationConfig['options_path'],
-                    'host' => $creationConfig['host'],
-                ])
-                ->addTag('controller.service_arguments');
-            $container->setDefinition($attestationRequestControllerId, $attestationRequestController);
-
-            $creationCeremonyStepManagerId = sprintf(
-                'webauthn.controller.creation.response.ceremony_step_manager.%s',
-                $name
-            );
-
-            // Get the profile configuration to check if conditional_create is enabled
-            $profiles = $config['creation_profiles'] ?? [];
-            $profileName = $creationConfig['profile'];
-            $isConditionalCreate = isset($profiles[$profileName]['conditional_create']) && $profiles[$profileName]['conditional_create'] === true;
-
-            $ceremonyFactoryMethod = $isConditionalCreate ? 'conditionalCreateCeremony' : 'creationCeremony';
-
-            $container
-                ->setDefinition($creationCeremonyStepManagerId, new Definition(CeremonyStepManager::class))
-                ->setFactory([new Reference(CeremonyStepManagerFactory::class), $ceremonyFactoryMethod])
-                ->setArguments(self::resolveOriginOverrideArgs(
-                    $creationConfig['allowed_origins'] ?? [],
-                    $creationConfig['allow_subdomains'] ?? false,
-                ))
-            ;
-
-            $attestationResponseValidatorId = sprintf(
-                'webauthn.controller.creation.response.attestation_validator.%s',
-                $name
-            );
-            $attestationResponseValidator = new Definition(AuthenticatorAttestationResponseValidator::class);
-            $attestationResponseValidator->setArguments([new Reference($creationCeremonyStepManagerId)]);
-            $container->setDefinition($attestationResponseValidatorId, $attestationResponseValidator);
-
-            $attestationResponseControllerId = sprintf('webauthn.controller.creation.response.%s', $name);
-            $attestationResponseController = new Definition(AttestationResponseController::class);
-            $attestationResponseController->setFactory(
-                [new Reference(AttestationControllerFactory::class), 'createResponseController']
-            );
-            $attestationResponseController->setArguments([
-                new Reference($creationConfig['success_handler']),
-                new Reference($creationConfig['failure_handler']),
-                null,
-                $optionsScope,
-                new Reference($attestationResponseValidatorId),
-            ]);
-            if ($creationConfig['result_path'] !== null) {
-                $attestationResponseController->addTag(DynamicRouteCompilerPass::TAG, [
-                    'method' => $creationConfig['result_method'],
-                    'path' => $creationConfig['result_path'],
-                    'host' => $creationConfig['host'],
-                ]);
-            }
-            $attestationResponseController->addTag('controller.service_arguments');
-            $container->setDefinition($attestationResponseControllerId, $attestationResponseController);
-        }
-    }
-
-    /**
-     * @param array<string, array{options_builder: string|null, profile: string, options_handler: string, failure_handler: string, success_handler: string, options_method: string, options_path: string, result_method: string, result_path: string|null, host: string|null}> $config
-     */
-    private function loadRequestControllersSupport(ContainerBuilder $container, array $config): void
-    {
-        foreach ($config as $name => $requestConfig) {
-            $optionsScope = sprintf('controllers.request.%s', $name);
-            if ($requestConfig['options_builder'] !== null) {
-                $assertionOptionsBuilderId = $requestConfig['options_builder'];
-            } else {
-                $assertionOptionsBuilderId = sprintf('webauthn.controller.request.options_builder.%s', $name);
-                $assertionOptionsBuilder = (new Definition(ProfileBasedRequestOptionsBuilder::class))
-                    ->setArguments([
-                        new Reference(SerializerInterface::class),
-                        new Reference(ValidatorInterface::class),
-                        new Reference(PublicKeyCredentialUserEntityRepositoryInterface::class),
-                        new Reference(CredentialRecordRepositoryInterface::class),
-                        new Reference(PublicKeyCredentialRequestOptionsFactory::class),
-                        $requestConfig['profile'],
-                        new Reference(FakeCredentialGenerator::class, ContainerInterface::NULL_ON_INVALID_REFERENCE),
-                        new Reference(ClientOverridePolicy::class),
-                    ]);
-                $container->setDefinition($assertionOptionsBuilderId, $assertionOptionsBuilder);
-            }
-
-            $assertionRequestControllerId = sprintf('webauthn.controller.request.request.%s', $name);
-            $assertionRequestController = (new Definition(AssertionRequestController::class))
-                ->setFactory([new Reference(AssertionControllerFactory::class), 'createRequestController'])
-                ->setArguments([
-                    new Reference($assertionOptionsBuilderId),
-                    new Reference($requestConfig['options_handler']),
-                    new Reference($requestConfig['failure_handler']),
-                    $optionsScope,
-                ])
-                ->addTag(DynamicRouteCompilerPass::TAG, [
-                    'method' => $requestConfig['options_method'],
-                    'path' => $requestConfig['options_path'],
-                    'host' => $requestConfig['host'],
-                ])
-                ->addTag('controller.service_arguments');
-            $container->setDefinition($assertionRequestControllerId, $assertionRequestController);
-
-            $requestCeremonyStepManagerId = sprintf(
-                'webauthn.controller.request.response.ceremony_step_manager.%s',
-                $name
-            );
-            $container
-                ->setDefinition($requestCeremonyStepManagerId, new Definition(CeremonyStepManager::class))
-                ->setFactory([new Reference(CeremonyStepManagerFactory::class), 'requestCeremony'])
-                ->setArguments(self::resolveOriginOverrideArgs(
-                    $requestConfig['allowed_origins'] ?? [],
-                    $requestConfig['allow_subdomains'] ?? false,
-                ))
-            ;
-
-            $assertionResponseValidatorId = sprintf(
-                'webauthn.controller.request.response.assertion_validator.%s',
-                $name
-            );
-            $assertionResponseValidator = new Definition(AuthenticatorAssertionResponseValidator::class);
-            $assertionResponseValidator->setArguments([new Reference($requestCeremonyStepManagerId)]);
-            $assertionResponseValidator->addTag(EventDispatcherSetterCompilerPass::TAG);
-            $container->setDefinition($assertionResponseValidatorId, $assertionResponseValidator);
-
-            $assertionResponseControllerId = sprintf('webauthn.controller.request.response.%s', $name);
-            $assertionResponseController = new Definition(AssertionResponseController::class);
-            $assertionResponseController->setFactory(
-                [new Reference(AssertionControllerFactory::class), 'createResponseController']
-            );
-            $assertionResponseController->setArguments([
-                new Reference($requestConfig['success_handler']),
-                new Reference($requestConfig['failure_handler']),
-                null,
-                $optionsScope,
-                new Reference($assertionResponseValidatorId),
-            ]);
-            if ($requestConfig['result_path'] !== null) {
-                $assertionResponseController->addTag(DynamicRouteCompilerPass::TAG, [
-                    'method' => $requestConfig['result_method'],
-                    'path' => $requestConfig['result_path'],
-                    'host' => $requestConfig['host'],
-                ]);
-            }
-            $assertionResponseController->addTag('controller.service_arguments');
-            $container->setDefinition($assertionResponseControllerId, $assertionResponseController);
-        }
-    }
-
-    /**
      * Without Doctrine ORM, there is no entity to check. Without DoctrineBundle, the tag is ignored and the unused
      * service is removed.
      */
@@ -426,27 +203,5 @@ final class WebauthnExtension extends Extension implements PrependExtensionInter
         $container->setParameter('webauthn.passkey_endpoints.enroll', $config['enroll'] ?? null);
         $container->setParameter('webauthn.passkey_endpoints.manage', $config['manage'] ?? null);
         $container->setParameter('webauthn.passkey_endpoints.prf_usage_details', $config['prf_usage_details'] ?? null);
-    }
-
-    /**
-     * Build the `[allowed_origins, allow_subdomains]` argument list passed to
-     * {@see \Webauthn\CeremonyStep\CeremonyStepManagerFactory::creationCeremony()}
-     * /
-     * {@see \Webauthn\CeremonyStep\CeremonyStepManagerFactory::requestCeremony()}
-     * for a per-controller ceremony step manager. Returns `[null, false]` to
-     * fall back to whatever was set globally on the factory: without allowed
-     * origins, only an HTTPS origin on the host of the request is accepted.
-     *
-     * @param array<string> $allowedOrigins
-     *
-     * @return array{0: ?array<string>, 1: bool}
-     */
-    private static function resolveOriginOverrideArgs(array $allowedOrigins, bool $allowSubdomains): array
-    {
-        if ($allowedOrigins !== []) {
-            return [$allowedOrigins, $allowSubdomains];
-        }
-
-        return [null, false];
     }
 }

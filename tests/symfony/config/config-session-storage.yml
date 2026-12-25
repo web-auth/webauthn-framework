@@ -1,0 +1,2 @@
+webauthn:
+  options_storage: 'Webauthn\Bundle\Security\Storage\SessionStorage'

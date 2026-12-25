@@ -8,15 +8,10 @@ use Psr\EventDispatcher\EventDispatcherInterface;
 use Symfony\Component\Config\Definition\Builder\ArrayNodeDefinition;
 use Symfony\Component\Config\Definition\Builder\TreeBuilder;
 use Symfony\Component\Config\Definition\ConfigurationInterface;
-use Symfony\Component\HttpFoundation\Request;
 use Webauthn\AuthenticatorSelectionCriteria;
 use Webauthn\Bundle\Repository\DummyPublicKeyCredentialSourceRepository;
 use Webauthn\Bundle\Repository\DummyPublicKeyCredentialUserEntityRepository;
-use Webauthn\Bundle\Security\Handler\DefaultCreationOptionsHandler;
-use Webauthn\Bundle\Security\Handler\DefaultRequestOptionsHandler;
 use Webauthn\Bundle\Security\Storage\SessionStorage;
-use Webauthn\Bundle\Service\DefaultFailureHandler;
-use Webauthn\Bundle\Service\DefaultSuccessHandler;
 use Webauthn\Counter\ThrowExceptionIfInvalid;
 use Webauthn\MetadataService\CertificateChain\PhpCertificateChainValidator;
 use Webauthn\PublicKeyCredentialCreationOptions;
@@ -140,7 +135,6 @@ final readonly class Configuration implements ConfigurationInterface
         $this->addRequestProfilesConfig($rootNode);
         $this->addClientOverridePolicyConfig($rootNode);
         $this->addMetadataConfig($rootNode);
-        $this->addControllersConfig($rootNode);
         $this->addPasskeyEndpointsConfig($rootNode);
 
         return $treeBuilder;
@@ -416,153 +410,6 @@ final readonly class Configuration implements ConfigurationInterface
             ->treatNullLike([])
             ->useAttributeAsKey('name')
             ->scalarPrototype()
-            ->end()
-            ->end()
-            ->end()
-            ->end()
-            ->end()
-            ->end();
-    }
-
-    private function addControllersConfig(ArrayNodeDefinition $rootNode): void
-    {
-        $rootNode->children()
-            ->arrayNode('controllers')
-            ->setDeprecated(
-                'web-auth/webauthn-symfony-bundle',
-                '5.4.0',
-                'The "%node%" YAML section is deprecated and will be removed in 6.0. Write your own controllers using the autowired "Webauthn\\Bundle\\Service\\WebauthnOptionsResponse" and "Webauthn\\Bundle\\Service\\WebauthnResponseVerifier" helpers; see the "Options Helpers" and "Verification Helpers" documentation.'
-            )
-            ->canBeEnabled()
-            ->children()
-            ->arrayNode('creation')
-            ->treatFalseLike([])
-            ->treatNullLike([])
-            ->treatTrueLike([])
-            ->useAttributeAsKey('name')
-            ->arrayPrototype()
-            ->addDefaultsIfNotSet()
-            ->children()
-            ->scalarNode('options_method')
-            ->defaultValue(Request::METHOD_POST)
-            ->end()
-            ->scalarNode('options_path')
-            ->isRequired()
-            ->end()
-            ->scalarNode('result_method')
-            ->defaultValue(Request::METHOD_POST)
-            ->end()
-            ->scalarNode('result_path')
-            ->defaultNull()
-            ->end()
-            ->scalarNode('host')
-            ->defaultValue(null)
-            ->end()
-            ->scalarNode('profile')
-            ->defaultValue('default')
-            ->end()
-            ->scalarNode('options_builder')
-            ->info(
-                'When set, corresponds to the ID of the Public Key Credential Creation Builder. The profile-based ebuilder is ignored.'
-            )
-            ->defaultNull()
-            ->end()
-            ->scalarNode('user_entity_guesser')
-            ->isRequired()
-            ->end()
-            ->scalarNode('hide_existing_credentials')
-            ->info(
-                'In order to prevent username enumeration, the existing credentials can be hidden. This is highly recommended when the attestation ceremony is performed by anonymous users.'
-            )
-            ->defaultFalse()
-            ->end()
-            ->scalarNode('success_handler')
-            ->defaultValue(DefaultSuccessHandler::class)
-            ->end()
-            ->scalarNode('failure_handler')
-            ->defaultValue(DefaultFailureHandler::class)
-            ->end()
-            ->scalarNode('options_handler')
-            ->defaultValue(DefaultCreationOptionsHandler::class)
-            ->end()
-            ->arrayNode('allowed_origins')
-            ->info(
-                'Origins accepted by this controller only. Without any, the controller only accepts an HTTPS origin on the host of the request. Security: list only the origins that share the trust level of this endpoint, so that a response produced on a lower-trust origin cannot be replayed here.'
-            )
-            ->treatFalseLike([])
-            ->treatTrueLike([])
-            ->treatNullLike([])
-            ->useAttributeAsKey('name')
-            ->scalarPrototype()
-            ->end()
-            ->end()
-            ->booleanNode('allow_subdomains')
-            ->info(
-                'Accept any subdomain of this controller allowed origins. Security: MUST stay false whenever a subdomain can be controlled by a third party.'
-            )
-            ->defaultFalse()
-            ->end()
-            ->end()
-            ->end()
-            ->end()
-            ->arrayNode('request')
-            ->treatFalseLike([])
-            ->treatNullLike([])
-            ->treatTrueLike([])
-            ->useAttributeAsKey('name')
-            ->arrayPrototype()
-            ->addDefaultsIfNotSet()
-            ->children()
-            ->scalarNode('options_method')
-            ->defaultValue(Request::METHOD_POST)
-            ->end()
-            ->scalarNode('options_path')
-            ->isRequired()
-            ->end()
-            ->scalarNode('result_method')
-            ->defaultValue(Request::METHOD_POST)
-            ->end()
-            ->scalarNode('result_path')
-            ->defaultNull()
-            ->end()
-            ->scalarNode('host')
-            ->defaultValue(null)
-            ->end()
-            ->scalarNode('profile')
-            ->defaultValue('default')
-            ->end()
-            ->scalarNode('options_builder')
-            ->info(
-                'When set, corresponds to the ID of the Public Key Credential Creation Builder. The profile-based ebuilder is ignored.'
-            )
-            ->defaultNull()
-            ->end()
-            ->scalarNode('success_handler')
-            ->defaultValue(DefaultSuccessHandler::class)
-            ->end()
-            ->scalarNode('failure_handler')
-            ->defaultValue(DefaultFailureHandler::class)
-            ->end()
-            ->scalarNode('options_handler')
-            ->defaultValue(DefaultRequestOptionsHandler::class)
-            ->end()
-            ->arrayNode('allowed_origins')
-            ->info(
-                'Origins accepted by this controller only. Without any, the controller only accepts an HTTPS origin on the host of the request. Security: list only the origins that share the trust level of this endpoint, so that a response produced on a lower-trust origin cannot be replayed here.'
-            )
-            ->treatFalseLike([])
-            ->treatTrueLike([])
-            ->treatNullLike([])
-            ->useAttributeAsKey('name')
-            ->scalarPrototype()
-            ->end()
-            ->end()
-            ->booleanNode('allow_subdomains')
-            ->info(
-                'Accept any subdomain of this controller allowed origins. Security: MUST stay false whenever a subdomain can be controlled by a third party.'
-            )
-            ->defaultFalse()
-            ->end()
             ->end()
             ->end()
             ->end()

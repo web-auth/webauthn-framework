@@ -7,9 +7,8 @@ namespace Webauthn\Tests\Bundle\Functional;
 use Symfony\Component\Config\Loader\LoaderInterface;
 
 /**
- * Test application with endpoints that do not share the same user verification requirement: the firewall and the
- * request controller `step_up` require it, the request controller `lax` only prefers it. The options are kept by the
- * session storage of the bundle, which finds them by their challenge.
+ * Test application whose firewall requires user verification. The options are kept by the session storage of the
+ * bundle, which finds them by their challenge.
  */
 final class OptionsScopeAppKernel extends AppKernel
 {

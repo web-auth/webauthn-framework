@@ -56,7 +56,7 @@ use Webauthn\SecurePaymentConfirmation\SpcVerifier;
  * The stored options are only redeemed when they were issued under the scope of
  * this verifier, {@see AbstractWebauthnOptionsBuilder::DEFAULT_SCOPE} unless
  * {@see self::withScope()} narrows it. Options issued by the endpoints of the
- * firewall or of the `controllers` section are refused, and so are the options
+ * firewall are refused, and so are the options
  * of a helper bound to another scope. Options stored without scope by
  * application code are accepted.
  *

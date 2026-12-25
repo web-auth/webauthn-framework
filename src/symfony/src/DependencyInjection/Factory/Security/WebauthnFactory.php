@@ -18,9 +18,7 @@ use Symfony\Component\DependencyInjection\Reference;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Serializer\SerializerInterface;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
-use Webauthn\Bundle\Controller\AssertionControllerFactory;
 use Webauthn\Bundle\Controller\AssertionRequestController;
-use Webauthn\Bundle\Controller\AttestationControllerFactory;
 use Webauthn\Bundle\Controller\AttestationRequestController;
 use Webauthn\Bundle\Controller\DummyController;
 use Webauthn\Bundle\Controller\DummyControllerFactory;
@@ -351,11 +349,12 @@ final readonly class WebauthnFactory implements FirewallListenerFactoryInterface
         string $failureHandlerId,
     ): void {
         $controller = (new Definition(AssertionRequestController::class))
-            ->setFactory([new Reference(AssertionControllerFactory::class), 'createRequestController'])
             ->setArguments([
                 new Reference($optionsBuilderId),
+                new Reference(OptionsStorage::class),
                 new Reference($optionsHandlerId),
                 new Reference($failureHandlerId),
+                new Reference('webauthn.logger'),
                 self::getOptionsScope($firewallName),
             ]);
         $this->createControllerAndRoute(
@@ -382,10 +381,10 @@ final readonly class WebauthnFactory implements FirewallListenerFactoryInterface
         bool $hideExistingCredentials,
     ): void {
         $controller = (new Definition(AttestationRequestController::class))
-            ->setFactory([new Reference(AttestationControllerFactory::class), 'createRequestController'])
             ->setArguments([
                 new Reference($optionsBuilderId),
                 new Reference(RequestBodyUserEntityGuesser::class),
+                new Reference(OptionsStorage::class),
                 new Reference($optionsHandlerId),
                 new Reference($failureHandlerId),
                 $hideExistingCredentials,

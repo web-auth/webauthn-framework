@@ -14,6 +14,7 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Webauthn\Bundle\Security\Storage\Item;
 use Webauthn\Bundle\Security\Storage\SessionStorage;
+use Webauthn\Bundle\Service\AbstractWebauthnOptionsBuilder;
 use Webauthn\PublicKeyCredentialRequestOptions;
 use Webauthn\Tests\Bundle\Functional\OptionsScopeAppKernel;
 use Webauthn\Tests\Bundle\Functional\PublicKeyCredentialSourceRepository;
@@ -21,12 +22,11 @@ use Webauthn\Tests\Bundle\Functional\WebauthnTestCase;
 use Webauthn\Tests\SpcCeremonyFixture;
 
 /**
- * A challenge issued by one endpoint, and therefore built from its profile, cannot be redeemed at the result endpoint
- * of another one (GHSA-g9ff-w9h6-7ff3).
+ * A challenge issued by one endpoint cannot be redeemed at the result endpoint of another one (GHSA-g9ff-w9h6-7ff3).
  *
- * The firewall and the request controller `step_up` require user verification, the request controller `lax` only
- * prefers it (see `config-options-scope.yml`). The security key of the fixture user `admin` (user handle `foo`) is held
- * by someone who does not know its PIN, so its assertions only carry the user presence flag unless stated otherwise.
+ * The firewall requires user verification (see `config-options-scope.yml`). The security key of the fixture user
+ * `admin` (user handle `foo`) is held by someone who does not know its PIN, so its assertions only carry the user
+ * presence flag unless stated otherwise.
  *
  * @internal
  */
@@ -47,47 +47,15 @@ final class OptionsScopeTest extends WebauthnTestCase
     }
 
     #[Test]
-    public function aRequestControllerRefusesAChallengeIssuedByAnotherRequestController(): void
+    public function theFirewallRefusesAChallengeIssuedByTheHelpers(): void
     {
         $client = $this->createHttpsClient();
         $securityKey = $this->registerSecurityKeyOfAdmin();
+        $challenge = random_bytes(32);
+        $this->storeOptions($client, Item::create(PublicKeyCredentialRequestOptions::create($challenge, 'localhost'), null)
+            ->withScope(AbstractWebauthnOptionsBuilder::DEFAULT_SCOPE));
 
-        $challenge = $this->fetchChallenge($client, '/lax/options');
-        $this->postJson($client, '/step-up', $securityKey->getAssertion($challenge, self::ORIGIN, false));
-
-        static::assertResponseStatusCodeSame(400);
-        static::assertSame(
-            '{"status":"error","errorMessage":"The options were not issued by this endpoint."}',
-            $client->getResponse()
-                ->getContent()
-        );
-    }
-
-    #[Test]
-    public function aRequestControllerRefusesAChallengeIssuedByTheFirewall(): void
-    {
-        $client = $this->createHttpsClient();
-        $securityKey = $this->registerSecurityKeyOfAdmin();
-
-        $challenge = $this->fetchChallenge($client, '/api/login/options');
-        $this->postJson($client, '/lax', $securityKey->getAssertion($challenge, self::ORIGIN, true));
-
-        static::assertResponseStatusCodeSame(400);
-        static::assertSame(
-            '{"status":"error","errorMessage":"The options were not issued by this endpoint."}',
-            $client->getResponse()
-                ->getContent()
-        );
-    }
-
-    #[Test]
-    public function theFirewallRefusesAChallengeIssuedByARequestController(): void
-    {
-        $client = $this->createHttpsClient();
-        $securityKey = $this->registerSecurityKeyOfAdmin();
-
-        $challenge = $this->fetchChallenge($client, '/lax/options');
-        $this->postJson($client, '/api/login', $securityKey->getAssertion($challenge, self::ORIGIN, false));
+        $this->postJson($client, '/api/login', $securityKey->getAssertion(Base64UrlSafe::encodeUnpadded($challenge), self::ORIGIN, true));
 
         static::assertResponseStatusCodeSame(401);
         static::assertSame(
@@ -95,36 +63,6 @@ final class OptionsScopeTest extends WebauthnTestCase
             $client->getResponse()
                 ->getContent()
         );
-    }
-
-    #[Test]
-    public function aRequestControllerStillRequiresUserVerificationOnItsOwnChallenge(): void
-    {
-        $client = $this->createHttpsClient();
-        $securityKey = $this->registerSecurityKeyOfAdmin();
-
-        $challenge = $this->fetchChallenge($client, '/step-up/options');
-        $this->postJson($client, '/step-up', $securityKey->getAssertion($challenge, self::ORIGIN, false));
-
-        static::assertResponseStatusCodeSame(400);
-        static::assertSame(
-            '{"status":"error","errorMessage":"User authentication required."}',
-            $client->getResponse()
-                ->getContent()
-        );
-    }
-
-    #[Test]
-    public function aRequestControllerAcceptsAVerifiedAssertionOnItsOwnChallenge(): void
-    {
-        $client = $this->createHttpsClient();
-        $securityKey = $this->registerSecurityKeyOfAdmin();
-
-        $challenge = $this->fetchChallenge($client, '/step-up/options');
-        $this->postJson($client, '/step-up', $securityKey->getAssertion($challenge, self::ORIGIN, true));
-
-        static::assertResponseStatusCodeSame(201);
-        static::assertSame('{"status":"ok","errorMessage":""}', $client->getResponse()->getContent());
     }
 
     #[Test]
@@ -151,19 +89,8 @@ final class OptionsScopeTest extends WebauthnTestCase
         $client = $this->createHttpsClient();
         $securityKey = $this->registerSecurityKeyOfAdmin();
         $challenge = random_bytes(32);
-        $stack = static::getContainer()->get(RequestStack::class);
-        $request = new Request();
-        $session = static::getContainer()->get('session.factory')->createSession();
-        $request->setSession($session);
-        $stack->push($request);
-        try {
-            (new SessionStorage($stack))->store(Item::create(PublicKeyCredentialRequestOptions::create($challenge, 'localhost'), null)
-                ->withScope($scope)->withSpc(SpcCeremonyFixture::context(self::ORIGIN)));
-        } finally {
-            $stack->pop();
-        }
-        $session->save();
-        $client->getCookieJar()->set(new Cookie($session->getName(), $session->getId()));
+        $this->storeOptions($client, Item::create(PublicKeyCredentialRequestOptions::create($challenge, 'localhost'), null)
+            ->withScope($scope)->withSpc(SpcCeremonyFixture::context(self::ORIGIN)));
 
         $this->postJson($client, $endpoint, $securityKey->getAssertion(Base64UrlSafe::encodeUnpadded($challenge), self::ORIGIN, true));
         static::assertResponseStatusCodeSame($status);
@@ -172,7 +99,6 @@ final class OptionsScopeTest extends WebauthnTestCase
 
     public static function ordinaryAssertionEndpoints(): iterable
     {
-        yield 'controller' => ['/step-up', 'controllers.request.step_up', 400];
         yield 'firewall' => ['/api/login', 'firewall.main', 401];
     }
 
@@ -195,6 +121,25 @@ final class OptionsScopeTest extends WebauthnTestCase
             ->saveCredentialRecord($securityKey->credentialRecordFor('foo'));
 
         return $securityKey;
+    }
+
+    /**
+     * Stores the item in the session of the client, as the options helpers of the application would.
+     */
+    private function storeOptions(KernelBrowser $client, Item $item): void
+    {
+        $stack = static::getContainer()->get(RequestStack::class);
+        $request = new Request();
+        $session = static::getContainer()->get('session.factory')->createSession();
+        $request->setSession($session);
+        $stack->push($request);
+        try {
+            (new SessionStorage($stack))->store($item);
+        } finally {
+            $stack->pop();
+        }
+        $session->save();
+        $client->getCookieJar()->set(new Cookie($session->getName(), $session->getId()));
     }
 
     private function fetchChallenge(KernelBrowser $client, string $optionsPath): string

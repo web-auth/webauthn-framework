@@ -23,7 +23,7 @@ use Webauthn\TrustPath\CertificateTrustPath;
 /**
  * The creation profile requests enterprise attestation, the root CA of the organization is pinned with
  * "metadata.enterprise_attestation_trust_anchors" and the default client override policy applies. Two authenticators
- * of the same model register, through the firewall or through a creation controller: the one the organization
+ * of the same model register through the firewall: the one the organization
  * manages, whose attestation certificate chains to the pinned root CA, and a retail one, whose certificate chains to
  * the root CA of the maker that the metadata list for the model.
  *
@@ -39,7 +39,6 @@ final class EnterpriseAttestationConveyanceOverrideTest extends WebauthnTestCase
 
     private const ROUTES = [
         'firewall' => ['/api/register/options', '/api/register'],
-        'creation controller' => ['/signup/options', '/signup'],
     ];
 
     private const OPTIONS_REQUESTS = [
