@@ -41,9 +41,9 @@ use Webauthn\SecurePaymentConfirmation\SpcOptionsValidator;
  *
  * The stored options carry a scope, {@see self::DEFAULT_SCOPE} unless
  * {@see self::withScope()} narrows it, and only a verifier bound to the same
- * scope redeems them. The endpoints of the firewall and of the `controllers`
- * section refuse them, and the verifiers refuse the options issued by those
- * endpoints, so that a challenge obtained from one endpoint cannot be
+ * scope redeems them. The endpoints of the firewall refuse them, and the
+ * verifiers refuse the options issued by those endpoints, so that a
+ * challenge obtained from one endpoint cannot be
  * redeemed against the requirements of another (user verification,
  * attestation conveyance, allowed credentials).
  */

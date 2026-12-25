@@ -16,8 +16,6 @@ use Webauthn\AuthenticationExtensions\ExtensionOutputCheckerHandler;
 use Webauthn\AuthenticationExtensions\PaymentExtensionOutputChecker;
 use Webauthn\AuthenticatorAssertionResponseValidator;
 use Webauthn\AuthenticatorAttestationResponseValidator;
-use Webauthn\Bundle\Controller\AssertionControllerFactory;
-use Webauthn\Bundle\Controller\AttestationControllerFactory;
 use Webauthn\Bundle\Controller\DummyControllerFactory;
 use Webauthn\Bundle\Policy\ClientOverridePolicy;
 use Webauthn\Bundle\Repository\DummyPublicKeyCredentialSourceRepository;
@@ -158,9 +156,6 @@ return static function (ContainerConfigurator $container): void {
     $service
         ->set(Loader::class)
         ->tag('routing.loader');
-
-    $service->set(AttestationControllerFactory::class);
-    $service->set(AssertionControllerFactory::class);
 
     $service
         ->set(DummyPublicKeyCredentialSourceRepository::class)
