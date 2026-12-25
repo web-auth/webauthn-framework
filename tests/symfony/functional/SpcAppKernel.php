@@ -48,7 +48,7 @@ final class SpcAppKernel extends AppKernel
 
                     public function process(ContainerBuilder $container): void
                     {
-                        $container->setParameter('webauthn.allowed_origins', $this->origins);
+                        $container->setParameter('webauthn.related_origins.origins', $this->origins);
                     }
                 }, PassConfig::TYPE_BEFORE_OPTIMIZATION, 1000);
             }
