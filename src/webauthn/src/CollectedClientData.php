@@ -7,6 +7,7 @@ namespace Webauthn;
 use function array_key_exists;
 use function in_array;
 use function is_array;
+use function is_bool;
 use function is_string;
 use ParagonIE\ConstantTime\Base64UrlSafe;
 use function sprintf;
@@ -62,11 +63,17 @@ class CollectedClientData
         );
         $this->origin = $origin;
 
-        /** @var string|null $topOrigin */
         $topOrigin = $data['topOrigin'] ?? null;
+        ($topOrigin === null || is_string($topOrigin)) || throw InvalidDataException::create(
+            $data,
+            'Invalid parameter "topOrigin". Shall be a string.'
+        );
         $this->topOrigin = $topOrigin;
-        /** @var bool $crossOrigin */
         $crossOrigin = $data['crossOrigin'] ?? false;
+        is_bool($crossOrigin) || throw InvalidDataException::create(
+            $data,
+            'Invalid parameter "crossOrigin". Shall be a boolean.'
+        );
         $this->crossOrigin = $crossOrigin;
 
         $tokenBinding = $data['tokenBinding'] ?? null;
