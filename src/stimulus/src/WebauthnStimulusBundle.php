@@ -12,9 +12,29 @@ use Symfony\Component\AssetMapper\AssetMapperInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 use Symfony\Component\HttpKernel\Bundle\AbstractBundle;
+use function trigger_deprecation;
 
+/**
+ * @deprecated since 5.3.0, the Stimulus controllers are published on npm as "@web-auth/webauthn-stimulus". This bundle
+ *             and its Composer package are removed in 6.0.0.
+ */
 final class WebauthnStimulusBundle extends AbstractBundle
 {
+    /**
+     * The README and the documentation announced the deprecation since 5.3.0; an application that registers the
+     * bundle now raises the notice when its container is built.
+     */
+    public function build(ContainerBuilder $container): void
+    {
+        parent::build($container);
+        trigger_deprecation(
+            'web-auth/webauthn-stimulus',
+            '5.3.0',
+            'The "%s" bundle of the "web-auth/webauthn-stimulus" Composer package is deprecated and will be removed in 6.0.0. Remove the bundle and the package, and install the npm package "@web-auth/webauthn-stimulus"; see the "Symfony UX" documentation.',
+            self::class
+        );
+    }
+
     public function prependExtension(ContainerConfigurator $container, ContainerBuilder $builder): void
     {
         if (! $this->isAssetMapperAvailable($builder)) {

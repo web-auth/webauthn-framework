@@ -131,10 +131,20 @@ return static function (ContainerConfigurator $container): void {
     $service
         ->set(PublicKeyCredentialCreationOptionsFactory::class)
         ->args([param('webauthn.creation_profiles'), service('request_stack')->nullOnInvalid()])
+        ->deprecate(
+            'web-auth/webauthn-symfony-bundle',
+            '5.4.1',
+            'The "%service_id%" service is deprecated and will be removed in 6.0.0: it only serves the profiles, the "controllers" section and the "webauthn" firewall. Build the options with the autowired "Webauthn\\Bundle\\Service\\WebauthnOptionsResponse".'
+        )
         ->public();
     $service
         ->set(PublicKeyCredentialRequestOptionsFactory::class)
         ->args([param('webauthn.request_profiles')])
+        ->deprecate(
+            'web-auth/webauthn-symfony-bundle',
+            '5.4.1',
+            'The "%service_id%" service is deprecated and will be removed in 6.0.0: it only serves the profiles, the "controllers" section and the "webauthn" firewall. Build the options with the autowired "Webauthn\\Bundle\\Service\\WebauthnOptionsResponse".'
+        )
         ->public();
 
     $service->set(ExtensionOutputCheckerHandler::class);
@@ -358,5 +368,10 @@ return static function (ContainerConfigurator $container): void {
     $service
         ->set(ClientOverridePolicy::class)
         ->args([param('webauthn.client_override_policy')])
+        ->deprecate(
+            'web-auth/webauthn-symfony-bundle',
+            '5.4.1',
+            'The "%service_id%" service is deprecated and will be removed in 6.0.0: it only serves the profiles, the "controllers" section and the "webauthn" firewall. Give the options helpers the policy they apply with "withClientOverrides()".'
+        )
         ->public();
 };
