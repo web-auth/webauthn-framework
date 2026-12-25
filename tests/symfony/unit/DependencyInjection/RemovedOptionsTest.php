@@ -53,34 +53,13 @@ final class RemovedOptionsTest extends TestCase
             ],
             'Unrecognized option "icon" under "webauthn.creation_profiles.default.rp"',
         ];
-        yield 'options_storage of a creation controller' => [
+        yield 'the controllers section' => [
             [
                 'controllers' => [
-                    'creation' => [
-                        'register' => [
-                            'options_path' => '/register/options',
-                            'result_path' => '/register',
-                            'user_entity_guesser' => 'app.user_entity_guesser',
-                            'options_storage' => 'app.options_storage',
-                        ],
-                    ],
+                    'enabled' => true,
                 ],
             ],
-            'Unrecognized option "options_storage" under "webauthn.controllers.creation.register"',
-        ];
-        yield 'options_storage of a request controller' => [
-            [
-                'controllers' => [
-                    'request' => [
-                        'login' => [
-                            'options_path' => '/login/options',
-                            'result_path' => '/login',
-                            'options_storage' => 'app.options_storage',
-                        ],
-                    ],
-                ],
-            ],
-            'Unrecognized option "options_storage" under "webauthn.controllers.request.login"',
+            'Unrecognized option "controllers" under "webauthn"',
         ];
     }
 
@@ -95,6 +74,26 @@ final class RemovedOptionsTest extends TestCase
         $this->expectExceptionMessage($expectedMessage);
 
         (new Processor())->processConfiguration(new Configuration('webauthn'), [$config]);
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function removedControllerFactories(): iterable
+    {
+        yield 'assertion controllers' => ['Webauthn\\Bundle\\Controller\\AssertionControllerFactory'];
+        yield 'attestation controllers' => ['Webauthn\\Bundle\\Controller\\AttestationControllerFactory'];
+    }
+
+    /**
+     * The factories built the controllers of the "controllers" section, removed in 6.0.0. The firewall builds its
+     * options controllers without them.
+     */
+    #[Test]
+    #[DataProvider('removedControllerFactories')]
+    public function aControllerFactoryIsRemoved(string $class): void
+    {
+        static::assertFalse(class_exists($class));
     }
 
     #[Test]

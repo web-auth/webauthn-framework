@@ -22,8 +22,7 @@ use Webauthn\Tests\Bundle\Functional\WebauthnTestCase;
 /**
  * Security non-regression for GHSA-pm4w-cq4x-rv8q: an account without any registered credential got an empty
  * allowCredentials list while an unknown username got decoys, so a single assertion options request revealed that the
- * account exists. Such an account now gets the decoys of the fake credential generator, on the firewall and on the
- * request controllers alike.
+ * account exists. Such an account now gets the decoys of the fake credential generator on the firewall.
  *
  * @internal
  */
@@ -35,7 +34,6 @@ final class UsernameEnumerationTest extends WebauthnTestCase
     public static function optionsPaths(): iterable
     {
         yield 'firewall' => ['/api/login/options', 'test.com'];
-        yield 'request controller' => ['/devices/test/options', 'localhost'];
     }
 
     #[Test]

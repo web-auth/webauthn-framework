@@ -45,12 +45,6 @@ final class Issue973RegressionTest extends WebauthnTestCase
             Response::HTTP_UNAUTHORIZED,
             'Missing clientDataJSON',
         ];
-        yield 'assertion controller, incomplete assertion response' => [
-            '/devices/test',
-            '{"id":"AAAA","rawId":"AAAA","type":"public-key","response":{"signature":"AAAA"}}',
-            Response::HTTP_BAD_REQUEST,
-            'Missing authenticatorData',
-        ];
     }
 
     #[Test]

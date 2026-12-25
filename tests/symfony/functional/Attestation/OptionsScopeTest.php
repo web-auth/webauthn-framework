@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Webauthn\Tests\Bundle\Functional\Attestation;
 
 use InvalidArgumentException;
-use const JSON_THROW_ON_ERROR;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
@@ -13,6 +12,7 @@ use Symfony\Component\BrowserKit\Cookie;
 use Symfony\Component\HttpFoundation\Request;
 use Webauthn\Bundle\Security\Authentication\Token\WebauthnToken;
 use Webauthn\Bundle\Security\Storage\Item;
+use Webauthn\Bundle\Service\AbstractWebauthnOptionsBuilder;
 use Webauthn\PublicKeyCredentialCreationOptions;
 use Webauthn\PublicKeyCredentialDescriptor;
 use Webauthn\PublicKeyCredentialRpEntity;
@@ -37,33 +37,14 @@ final class OptionsScopeTest extends WebauthnTestCase
     private const ATTESTATION = '{"id":"mMihuIx9LukswxBOMjMHDf6EAONOy7qdWhaQQ7dOtViR2cVB_MNbZxURi2cvgSvKSILb3mISe9lPNG9sYgojuY5iNinYOg6hRVxmm0VssuNG2pm1-RIuTF9DUtEJZEEK","type":"public-key","rawId":"mMihuIx9LukswxBOMjMHDf6EAONOy7qdWhaQQ7dOtViR2cVB/MNbZxURi2cvgSvKSILb3mISe9lPNG9sYgojuY5iNinYOg6hRVxmm0VssuNG2pm1+RIuTF9DUtEJZEEK","response":{"clientDataJSON":"eyJjaGFsbGVuZ2UiOiI5V3FncFJJWXZHTUNVWWlGVDIwbzFVN2hTRDE5M2sxMXp1NHRLUDd3UmNyRTI2enMxemM0TEh5UGludlBHUzg2d3U2YkR2cHdidDhYcDJiUTNWQlJTUSIsImNsaWVudEV4dGVuc2lvbnMiOnt9LCJoYXNoQWxnb3JpdGhtIjoiU0hBLTI1NiIsIm9yaWdpbiI6Imh0dHBzOi8vbG9jYWxob3N0Ojg0NDMiLCJ0eXBlIjoid2ViYXV0aG4uY3JlYXRlIn0","attestationObject":"o2NmbXRkbm9uZWdhdHRTdG10oGhhdXRoRGF0YVjkSZYN5YgOjGh0NBcPZHZgW4/krrmihjLHmVzzuoMdl2NBAAAAAAAAAAAAAAAAAAAAAAAAAAAAYJjIobiMfS7pLMMQTjIzBw3+hADjTsu6nVoWkEO3TrVYkdnFQfzDW2cVEYtnL4ErykiC295iEnvZTzRvbGIKI7mOYjYp2DoOoUVcZptFbLLjRtqZtfkSLkxfQ1LRCWRBCqUBAgMmIAEhWCAcPxwKyHADVjTgTsat4R/Jax6PWte50A8ZasMm4w6RxCJYILt0FCiGwC6rBrh3ySNy0yiUjZpNGAhW+aM9YYyYnUTJ"}}';
 
     #[Test]
-    public function aCreationControllerRefusesOptionsIssuedByTheFirewall(): void
+    public function theFirewallRefusesOptionsIssuedByTheHelpers(): void
     {
         $client = $this->createClientKeepingTheStoredOptions();
         $this->logIn($client);
-        $this->postJson($client, '/api/register/options', json_encode([
-            'username' => 'options-scope@foo.com',
-            'displayName' => 'Options Scope',
-        ], JSON_THROW_ON_ERROR));
-        static::assertResponseIsSuccessful();
-
-        $this->postJson($client, '/devices/add', self::ATTESTATION);
-
-        static::assertResponseStatusCodeSame(400);
-        static::assertSame(
-            '{"status":"error","errorMessage":"The options were not issued by this endpoint."}',
-            $client->getResponse()
-                ->getContent()
+        $options = (new SpcCeremonyFixture())->registrationOptions(rpId: 'localhost');
+        static::getContainer()->get(CustomSessionStorage::class)->store(
+            Item::create($options, $options->user)->withScope(AbstractWebauthnOptionsBuilder::DEFAULT_SCOPE)
         );
-    }
-
-    #[Test]
-    public function theFirewallRefusesOptionsIssuedByACreationController(): void
-    {
-        $client = $this->createClientKeepingTheStoredOptions();
-        $this->logIn($client);
-        $this->postJson($client, '/devices/add/options', json_encode([], JSON_THROW_ON_ERROR));
-        static::assertResponseIsSuccessful();
 
         $this->postJson($client, '/api/register', self::ATTESTATION);
 
@@ -94,7 +75,6 @@ final class OptionsScopeTest extends WebauthnTestCase
 
     public static function ordinaryCreationEndpoints(): iterable
     {
-        yield 'controller' => ['/devices/add', 'controllers.creation.test', 400];
         yield 'firewall' => ['/api/register', 'firewall.main', 401];
     }
 
