@@ -106,10 +106,20 @@ final readonly class WebauthnFactory implements FirewallListenerFactoryInterface
     /**
      * The "provider" node is the one Symfony reads to give the authenticator a user provider other than the one of its
      * firewall. The deprecated "user_provider" node, which was never read, is copied to it when "provider" is not set.
+     *
+     * The authenticator itself has been deprecated since 5.2.0 in favor of an authenticator of the application that
+     * returns a WebauthnPassport, and is removed in 6.0.0. The documentation announced it; a firewall that declares it
+     * now raises the notice.
      */
     public function addConfiguration(NodeDefinition $builder): void
     {
         assert($builder instanceof ParentNodeDefinitionInterface);
+
+        $builder->setDeprecated(
+            'web-auth/webauthn-symfony-bundle',
+            '5.2.0',
+            'The "%node%" authenticator of the firewall at path "%path%" is deprecated and will be removed in 6.0.0. Write an authenticator that returns a "Webauthn\\Bundle\\Security\\Authentication\\WebauthnPassport" and build its options endpoints with the autowired "Webauthn\\Bundle\\Service\\WebauthnOptionsResponse"; see the "Firewall" and "Options Helpers" documentation.'
+        );
 
         $builder
             ->beforeNormalization()
