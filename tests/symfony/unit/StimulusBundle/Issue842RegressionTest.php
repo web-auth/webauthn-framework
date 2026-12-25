@@ -17,7 +17,7 @@ use Webauthn\Stimulus\WebauthnStimulusBundle;
  * registered its assets directory as an AssetMapper path, leaving the new `path:%PACKAGE%/...`
  * importmap entries unresolvable. The bundle must prepend the `framework.asset_mapper.paths` config
  * whenever AssetMapper is available, and the canonical `@web-auth/webauthn-stimulus` import name
- * must be present alongside the legacy `webauthn` subpath.
+ * must be present. The legacy `webauthn` subpath and its combined controller are removed in 6.0.0.
  *
  * @internal
  */
@@ -84,21 +84,13 @@ final class Issue842RegressionTest extends TestCase
     }
 
     #[Test]
-    public function packageJsonKeepsLegacyWebauthnSubpathForBackwardCompatibility(): void
+    public function packageJsonNoLongerExposesTheLegacyWebauthnController(): void
     {
         $packageJson = $this->readPackageJson();
-        $importmap = $packageJson['symfony']['importmap'] ?? [];
 
-        static::assertArrayHasKey(
-            '@web-auth/webauthn-stimulus/webauthn',
-            $importmap,
-            'Legacy /webauthn subpath must still be exposed for projects upgrading from 5.2.x.',
-        );
-        static::assertSame(
-            'path:%PACKAGE%/src/controller.js',
-            $importmap['@web-auth/webauthn-stimulus/webauthn'],
-            'Legacy subpath must keep pointing at the combined controller.js file.',
-        );
+        static::assertArrayNotHasKey('@web-auth/webauthn-stimulus/webauthn', $packageJson['symfony']['importmap'] ?? []);
+        static::assertArrayNotHasKey('webauthn', $packageJson['symfony']['controllers'] ?? []);
+        static::assertFileDoesNotExist(__DIR__ . '/../../../../src/stimulus/assets/src/controller.js');
     }
 
     private function buildContainerWithFrameworkBundle(): ContainerBuilder
