@@ -18,7 +18,6 @@ final readonly class WebauthnFirewallConfig
      *     failure_handler?: string,
      *     authentication?: array{
      *         enabled?: bool,
-     *         profile?: string,
      *         options_handler?: string,
      *         routes?: array{
      *             host?: ?string,
@@ -30,7 +29,6 @@ final readonly class WebauthnFirewallConfig
      *     },
      *     registration?: array{
      *         enabled?: bool,
-     *         profile?: string,
      *         options_handler?: string,
      *         routes?: array{
      *             host?: ?string,
@@ -82,11 +80,6 @@ final readonly class WebauthnFirewallConfig
         return $this->options['authentication']['enabled'] ?? true;
     }
 
-    public function getAuthenticationProfile(): string
-    {
-        return $this->options['authentication']['profile'] ?? 'default';
-    }
-
     public function getAuthenticationOptionsHandler(): string
     {
         return $this->options['authentication']['options_handler'] ?? WebauthnFactory::DEFAULT_REQUEST_OPTIONS_HANDLER_SERVICE;
@@ -120,11 +113,6 @@ final readonly class WebauthnFirewallConfig
     public function isRegistrationEnabled(): bool
     {
         return $this->options['registration']['enabled'] ?? true;
-    }
-
-    public function getRegistrationProfile(): string
-    {
-        return $this->options['registration']['profile'] ?? 'default';
     }
 
     public function getRegistrationOptionsHandler(): string

@@ -16,6 +16,7 @@ use Webauthn\AuthenticationExtensions\ExtensionOutputCheckerHandler;
 use Webauthn\AuthenticationExtensions\PaymentExtensionOutputChecker;
 use Webauthn\AuthenticatorAssertionResponseValidator;
 use Webauthn\AuthenticatorAttestationResponseValidator;
+use Webauthn\AuthenticatorSelectionCriteria;
 use Webauthn\Bundle\Controller\DummyControllerFactory;
 use Webauthn\Bundle\Policy\ClientOverridePolicy;
 use Webauthn\Bundle\Repository\DummyPublicKeyCredentialSourceRepository;
@@ -65,6 +66,7 @@ use Webauthn\Denormalizer\SignalUnknownCredentialDenormalizer;
 use Webauthn\Denormalizer\UrlNormalizer;
 use Webauthn\Denormalizer\VerificationMethodANDCombinationsDenormalizer;
 use Webauthn\Denormalizer\WebauthnSerializerFactory;
+use Webauthn\PublicKeyCredentialCreationOptions;
 use Webauthn\SimpleFakeCredentialGenerator;
 use Webauthn\UsernameNormalizer;
 
@@ -127,11 +129,37 @@ return static function (ContainerConfigurator $container): void {
         ->public();
     $service
         ->set(PublicKeyCredentialCreationOptionsFactory::class)
-        ->args([param('webauthn.creation_profiles'), service('request_stack')->nullOnInvalid()])
+        ->args([[
+            'default' => [
+                'rp' => [
+                    'id' => null,
+                ],
+                'challenge_length' => 32,
+                'timeout' => null,
+                'authenticator_selection_criteria' => [
+                    'authenticator_attachment' => AuthenticatorSelectionCriteria::AUTHENTICATOR_ATTACHMENT_NO_PREFERENCE,
+                    'require_resident_key' => false,
+                    'user_verification' => AuthenticatorSelectionCriteria::USER_VERIFICATION_REQUIREMENT_PREFERRED,
+                    'resident_key' => AuthenticatorSelectionCriteria::RESIDENT_KEY_REQUIREMENT_PREFERRED,
+                ],
+                'extensions' => [],
+                'public_key_credential_parameters' => [],
+                'attestation_conveyance' => PublicKeyCredentialCreationOptions::ATTESTATION_CONVEYANCE_PREFERENCE_NONE,
+                'conditional_create' => false,
+            ],
+        ], service('request_stack')->nullOnInvalid()])
         ->public();
     $service
         ->set(PublicKeyCredentialRequestOptionsFactory::class)
-        ->args([param('webauthn.request_profiles')])
+        ->args([[
+            'default' => [
+                'rp_id' => null,
+                'challenge_length' => 32,
+                'timeout' => null,
+                'user_verification' => AuthenticatorSelectionCriteria::USER_VERIFICATION_REQUIREMENT_PREFERRED,
+                'extensions' => [],
+            ],
+        ]])
         ->public();
 
     $service->set(ExtensionOutputCheckerHandler::class);
@@ -346,6 +374,33 @@ return static function (ContainerConfigurator $container): void {
 
     $service
         ->set(ClientOverridePolicy::class)
-        ->args([param('webauthn.client_override_policy')])
+        ->args([[
+            'authenticator_attachment' => [
+                'enabled' => true,
+                'allowed_values' => [
+                    AuthenticatorSelectionCriteria::AUTHENTICATOR_ATTACHMENT_PLATFORM,
+                    AuthenticatorSelectionCriteria::AUTHENTICATOR_ATTACHMENT_CROSS_PLATFORM,
+                ],
+            ],
+            'resident_key' => [
+                'enabled' => true,
+                'allowed_values' => [
+                    AuthenticatorSelectionCriteria::RESIDENT_KEY_REQUIREMENT_REQUIRED,
+                    AuthenticatorSelectionCriteria::RESIDENT_KEY_REQUIREMENT_PREFERRED,
+                    AuthenticatorSelectionCriteria::RESIDENT_KEY_REQUIREMENT_DISCOURAGED,
+                ],
+            ],
+            'attestation_conveyance' => [
+                'enabled' => true,
+                'allowed_values' => [
+                    PublicKeyCredentialCreationOptions::ATTESTATION_CONVEYANCE_PREFERENCE_INDIRECT,
+                    PublicKeyCredentialCreationOptions::ATTESTATION_CONVEYANCE_PREFERENCE_DIRECT,
+                    PublicKeyCredentialCreationOptions::ATTESTATION_CONVEYANCE_PREFERENCE_ENTERPRISE,
+                ],
+            ],
+            'extensions' => [
+                'enabled' => true,
+            ],
+        ]])
         ->public();
 };

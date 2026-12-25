@@ -25,8 +25,7 @@ use Webauthn\PublicKeyCredentialCreationOptions;
  *             extensions:       ClientOverrideRule::any(),
  *         );
  *
- *   - Legacy nested-array form via {@see self::__construct()} (the shape used
- *     by the bundle's deprecated `client_override_policy` YAML node):
+ *   - Nested-array form via {@see self::__construct()}:
  *
  *         $policy = new ClientOverridePolicy([
  *             'user_verification' => [
