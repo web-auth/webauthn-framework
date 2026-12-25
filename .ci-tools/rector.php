@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Rector\Arguments\Rector\ClassMethod\ArgumentAdderRector;
 use Rector\Config\RectorConfig;
 use Rector\DeadCode\Rector\Property\RemoveDefaultValueFromAssignedPropertyRector;
 use Rector\Doctrine\Set\DoctrineSetList;
@@ -13,7 +14,6 @@ use Rector\PHPUnit\Set\PHPUnitSetList;
 use Rector\Set\ValueObject\LevelSetList;
 use Rector\Set\ValueObject\SetList;
 use Rector\Symfony\CodeQuality\Rector\Class_\EventSubscriberToAttributeRector;
-use Rector\Symfony\Symfony72\Rector\StmtsAwareInterface\PushRequestToRequestStackConstructorRector;
 use Rector\Symfony\Symfony80\Rector\Class_\RemoveEraseCredentialsRector;
 use Rector\ValueObject\PhpVersion;
 
@@ -43,13 +43,17 @@ $builder->withPaths(
 // Item's origin, scope and SPC context need declared defaults so that
 // ceremonies serialized before those properties existed still load.
 $itemStorage = [__DIR__ . '/../src/symfony/src/Security/Storage/Item.php'];
-// The Symfony sets follow the installed version, but Symfony 6.4 is still supported: its
-// RequestStack has no constructor and silently drops the requests the rule moves into it.
+// The Symfony 7.3 set adds the `?Vote $vote = null` argument to VoterInterface::vote(). The voters of the bundle
+// already declare it, but the rule still reports them as changed without any diff, which fails the dry run.
+$votersDeclaringTheVoteArgument = [
+    __DIR__ . '/../src/symfony/src/Security/Authorization/Voter/IsUserPresentVoter.php',
+    __DIR__ . '/../src/symfony/src/Security/Authorization/Voter/IsUserVerifiedVoter.php',
+];
 $builder->withSkip([
     EventSubscriberToAttributeRector::class,
-    PushRequestToRequestStackConstructorRector::class,
     PreferPHPUnitThisCallRector::class,
     RemoveEraseCredentialsRector::class,
+    ArgumentAdderRector::class => $votersDeclaringTheVoteArgument,
     ClassPropertyAssignToConstructorPromotionRector::class => $itemStorage,
     ReadOnlyClassRector::class => $itemStorage,
     ReadOnlyPropertyRector::class => $itemStorage,

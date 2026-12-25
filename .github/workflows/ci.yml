@@ -158,13 +158,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # PHP 8.2 is no longer maintained: these two jobs still run, but their failure does not block.
-          - php-version: '8.2'
+          - php-version: '8.4'
             lowest-deps: true
-            experimental: true
-          - php-version: '8.2'
-            experimental: true
-          - php-version: '8.3'
           - php-version: '8.4'
           - php-version: '8.5'
     container:
@@ -193,7 +188,7 @@ jobs:
 
       # The XML coverage and the JUnit report feed the mutation testing job, which does not run the tests again.
       - name: Keep the coverage for the mutation testing
-        if: matrix.php-version == '8.4'
+        if: matrix.php-version == '8.4' && !matrix.lowest-deps
         uses: actions/cache/save@v6
         with:
           path: .ci-tools/coverage
