@@ -12,6 +12,7 @@ use function is_string;
 use function sprintf;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
+use function trigger_deprecation;
 use Webauthn\Exception\InvalidDataException;
 use Webauthn\PublicKeyCredentialOptions;
 use Webauthn\PublicKeyCredentialUserEntity;
@@ -20,6 +21,8 @@ use Webauthn\SecurePaymentConfirmation\SpcContext;
 final readonly class SessionStorage implements SpcOptionsStorage
 {
     private const SESSION_PARAMETER = 'WEBAUTHN_PUBLIC_KEY_OPTIONS';
+
+    private const SPC_SESSION_VERSION = 1;
 
     public function __construct(
         private RequestStack $requestStack
@@ -48,6 +51,8 @@ final readonly class SessionStorage implements SpcOptionsStorage
                 'crossOrigin' => $context->crossOrigin,
                 'expiresAt' => $context->expiresAt,
             ];
+            $sessionValue['spcVersion'] = self::SPC_SESSION_VERSION;
+            $sessionValue['requireBrowserBoundKey'] = $item->requiresBrowserBoundKey();
         }
         $session->set($key, $sessionValue);
     }
@@ -84,9 +89,32 @@ final readonly class SessionStorage implements SpcOptionsStorage
         );
 
         $item = Item::create($publicKeyCredentialRequestOptions, $userEntity, $ceremonyOrigin)->withScope($scope);
-        return array_key_exists('spcContext', $sessionValue)
-            ? $item->withSpc(self::restoreSpcContext($sessionValue['spcContext']))
-            : $item;
+        $hasVersion = array_key_exists('spcVersion', $sessionValue);
+        $hasProofPolicy = array_key_exists('requireBrowserBoundKey', $sessionValue);
+        if (! array_key_exists('spcContext', $sessionValue)) {
+            (! $hasVersion && ! $hasProofPolicy)
+                || throw new BadRequestHttpException('An SPC session version or proof policy requires an SPC context.');
+
+            return $item;
+        }
+
+        $item = $item->withSpc(self::restoreSpcContext($sessionValue['spcContext']));
+        if (! $hasVersion && ! $hasProofPolicy) {
+            trigger_deprecation(
+                'web-auth/webauthn-symfony-bundle',
+                '5.4.2',
+                'Support for unversioned SPC session options is deprecated and will be removed in 6.0.0. Use newly issued SPC options after upgrading to 6.0.0.',
+            );
+
+            return $item;
+        }
+
+        ($sessionValue['spcVersion'] ?? null) === self::SPC_SESSION_VERSION
+            || throw new BadRequestHttpException('No supported SPC options format available for this session.');
+        $required = $sessionValue['requireBrowserBoundKey'] ?? null;
+        is_bool($required) || throw new BadRequestHttpException('No valid SPC proof policy available for this session.');
+
+        return $item->withRequiredBrowserBoundKey($required);
     }
 
     private static function restoreSpcContext(mixed $context): SpcContext

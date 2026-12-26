@@ -29,7 +29,7 @@ final class SpcFixtureReplayTest extends TestCase
 {
     #[Test]
     #[DataProvider('replayCases')]
-    public function verifiesSharedSignedBytesAndProof(string $name, bool $corruptBbk): void
+    public function verifiesSharedSignedBytesAndProof(string $name, bool $corruptBbk, bool $requireBbk = false): void
     {
         ['specification' => $spec, 'payload' => $fixture] = (new SpcFixtureSet())->case($name);
         $serializer = SpcCeremonyFixture::serializer();
@@ -38,9 +38,19 @@ final class SpcFixtureReplayTest extends TestCase
         $factory->setAllowedOrigins([$context->origin]);
         $factory->enableTopOriginValidator(new HostTopOriginValidator($context->topOrigin));
         $factory->setAttestationStatementSupportManager(SpcCeremonyFixture::attestationSupport());
-        $verifier = $factory->spcVerifier(new MockClock($fixture->verificationTime));
+        $verifier = $factory->spcVerifier(new MockClock($fixture->verificationTime))->withRequiredBrowserBoundKey($requireBbk);
+        $hasBrowserProof = isset($fixture->credential->clientExtensionResults->payment->browserBoundSignature);
+        static::assertSame($spec->browserBoundProof, $hasBrowserProof);
+        if (isset($spec->clientPaymentExtensionPresent)) {
+            static::assertSame(
+                $spec->clientPaymentExtensionPresent,
+                isset($fixture->credential->clientExtensionResults->payment),
+            );
+        }
         if ($corruptBbk) {
             $fixture->credential->clientExtensionResults->payment->browserBoundSignature->signature = 'AA';
+        }
+        if ($corruptBbk || ($requireBbk && ! $spec->browserBoundProof)) {
             $this->expectException(AuthenticatorResponseVerificationException::class);
             $this->expectExceptionMessage('SPC ' . $spec->ceremony . ' verification failed.');
         }
@@ -81,9 +91,8 @@ final class SpcFixtureReplayTest extends TestCase
             $clientData = $credential->credential->response->clientDataJSON;
             static::assertSame($context->crossOrigin, $clientData->crossOrigin);
             static::assertSame($context->crossOrigin ? $context->topOrigin : null, $clientData->topOrigin);
-            static::assertFalse(isset($fixture->credential->clientExtensionResults->payment));
             if ($spec->ceremony === 'registration') {
-                static::assertFalse($clientData->has('payment'));
+                static::assertSame($spec->registrationPaymentPresent, $clientData->has('payment'));
             } else {
                 $signedPayment = $clientData->get('payment');
                 static::assertSame($context->topOrigin, $signedPayment['topOrigin']);
@@ -103,6 +112,10 @@ final class SpcFixtureReplayTest extends TestCase
         yield 'Chrome iframe registration' => ['chrome-iframe-registration', false];
         yield 'Chrome top-level payment with a required icon' => ['chrome-top-level-payment', false];
         yield 'Chrome iframe payment with a failed optional image' => ['chrome-iframe-payment', false];
+        foreach (['packed-registration', 'payment-assertion', 'chrome-top-level-registration', 'chrome-iframe-registration', 'chrome-top-level-payment', 'chrome-iframe-payment'] as $name) {
+            yield $name . ' with required proof' => [$name, false, true];
+        }
+        yield 'bad proof still fails in required mode' => ['payment-assertion', true, true];
     }
 
     #[Test]

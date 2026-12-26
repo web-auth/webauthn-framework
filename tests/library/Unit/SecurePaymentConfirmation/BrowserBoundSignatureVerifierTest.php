@@ -11,8 +11,10 @@ use CBOR\UnsignedIntegerObject;
 use Cose\Algorithm\Mac\HS256;
 use Cose\Algorithm\Manager;
 use Cose\Algorithm\Signature\ECDSA\ES256;
+use Cose\Algorithm\Signature\RSA\RS256;
 use const OPENSSL_ALGO_SHA256;
 use const OPENSSL_KEYTYPE_EC;
+use const OPENSSL_KEYTYPE_RSA;
 use function ord;
 use ParagonIE\ConstantTime\Base64UrlSafe;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -59,6 +61,37 @@ final class BrowserBoundSignatureVerifierTest extends TestCase
         $verifier->verify($clientDataJSON, (string) $coseKey, $rawSignature);
         // Reaching here without an exception is the contract.
         static::assertTrue(true);
+    }
+
+    #[Test]
+    #[DataProvider('rsaKeySizes')]
+    public function verifiesFreshRsaKeys(int $bits): void
+    {
+        $clientData = '{"type":"payment.get","challenge":"abc","origin":"https://localhost"}';
+        $key = openssl_pkey_new([
+            'private_key_type' => OPENSSL_KEYTYPE_RSA,
+            'private_key_bits' => $bits,
+        ]);
+        static::assertNotFalse($key);
+        $details = openssl_pkey_get_details($key);
+        static::assertIsArray($details);
+        static::assertTrue(openssl_sign($clientData, $signature, $key, OPENSSL_ALGO_SHA256));
+        $coseKey = MapObject::create()
+            ->add(UnsignedIntegerObject::create(1), UnsignedIntegerObject::create(3))
+            ->add(UnsignedIntegerObject::create(3), NegativeIntegerObject::create(-257))
+            ->add(NegativeIntegerObject::create(-1), ByteStringObject::create($details['rsa']['n']))
+            ->add(NegativeIntegerObject::create(-2), ByteStringObject::create($details['rsa']['e']));
+        $verifier = new BrowserBoundSignatureVerifier(Manager::create()->add(RS256::create()));
+        $verifier->verify($clientData, (string) $coseKey, $signature);
+
+        $this->expectException(AuthenticatorResponseVerificationException::class);
+        $verifier->verify($clientData . ' ', (string) $coseKey, $signature);
+    }
+
+    public static function rsaKeySizes(): iterable
+    {
+        yield '2048-bit modulus' => [2048];
+        yield '3072-bit modulus' => [3072];
     }
 
     #[Test]

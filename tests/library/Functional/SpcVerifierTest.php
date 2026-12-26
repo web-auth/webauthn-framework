@@ -6,6 +6,7 @@ namespace Webauthn\Tests\Functional;
 
 use CBOR\MapObject;
 use CBOR\TextStringObject;
+use Cose\Algorithms;
 use function in_array;
 use function is_int;
 use const JSON_THROW_ON_ERROR;
@@ -42,6 +43,7 @@ use Webauthn\Exception\InvalidDataException;
 use Webauthn\PublicKeyCredential;
 use Webauthn\PublicKeyCredentialCreationOptions;
 use Webauthn\PublicKeyCredentialDescriptor;
+use Webauthn\PublicKeyCredentialParameters;
 use Webauthn\SecurePaymentConfirmation\SpcContext;
 use Webauthn\SecurePaymentConfirmation\SpcCredential;
 use Webauthn\Tests\SpcCeremonyFixture as Fixture;
@@ -107,6 +109,141 @@ final class SpcVerifierTest extends TestCase
             yield $label . ' signed data without a dictionary' => [$mediation, null, false, true, false];
             yield $label . ' unsigned data without a dictionary' => [$mediation, null, false, false, false];
         }
+    }
+
+    #[Test]
+    #[DataProvider('registrationEvidence')]
+    public function requiresProofForBothCreationMediations(
+        ?string $mediation,
+        ?bool $dictionary,
+        bool $bbk,
+        bool $withAttestation,
+        bool $verified,
+    ): void {
+        $fixture = new Fixture();
+        $context = Fixture::context();
+        $flags = AuthenticatorData::FLAG_UV | ($mediation === null ? AuthenticatorData::FLAG_UP : 0);
+        $credential = $this->parse($fixture->registration($context, $dictionary, $bbk, $flags, withAttestation: $withAttestation));
+        $verifier = $this->factory->spcVerifier(new MockClock(Fixture::CLOCK));
+        $required = $verifier->withRequiredBrowserBoundKey();
+        $options = $fixture->registrationOptions($mediation);
+
+        static::assertSame($verified, $required->withRequiredBrowserBoundKey(false)->register($credential, $options, Fixture::RP_ID, $context)->registrationPaymentVerified);
+        static::assertSame($verified, $verifier->register($credential, $options, Fixture::RP_ID, $context)->registrationPaymentVerified);
+        if (! $bbk) {
+            $this->expectException(AuthenticatorResponseVerificationException::class);
+        }
+
+        $result = $required->register($credential, $options, Fixture::RP_ID, $context);
+        static::assertTrue($result->registrationPaymentVerified);
+    }
+
+    #[Test]
+    public function keepsProofRequirementsAndLoggersScopedToTheirClones(): void
+    {
+        $fixture = new Fixture();
+        $context = Fixture::context();
+        $credential = $this->parse($fixture->payment($context));
+        $options = $fixture->paymentOptions($context);
+        $originalLogger = new SpcTestLogger();
+        $requiredLogger = new SpcTestLogger();
+        $verifier = $this->factory->spcVerifier(new MockClock(Fixture::CLOCK));
+        $verifier->setLogger($originalLogger);
+        $required = $verifier->withRequiredBrowserBoundKey();
+        $required->setLogger($requiredLogger);
+
+        $verifier->verifyPayment($fixture->record(), $credential, $options, Fixture::RP_ID, null, $context);
+        try {
+            $required->verifyPayment($fixture->record(), $credential, $options, Fixture::RP_ID, null, $context);
+            static::fail('Required mode accepted a payment without browser-bound proof.');
+        } catch (AuthenticatorResponseVerificationException $exception) {
+            static::assertSame('Browser-bound proof is required for this ceremony.', $exception->getPrevious()?->getMessage());
+        }
+        static::assertSame([[
+            'SPC payment verified.', [
+                'phase' => 'payment',
+                'outcome' => 'verified',
+            ]]], $originalLogger->entries);
+        static::assertSame([[
+            'SPC payment rejected.', [
+                'phase' => 'payment',
+                'outcome' => 'rejected',
+            ]]], $requiredLogger->entries);
+    }
+
+    #[Test]
+    #[DataProvider('failedIndependentProofs')]
+    public function requiresBothIndependentProofsWhenOffered(string $ceremony, bool $badBrowserProof, string $reason): void
+    {
+        $fixture = new Fixture();
+        $context = Fixture::context();
+        $verifier = $this->factory->spcVerifier(new MockClock(Fixture::CLOCK))->withRequiredBrowserBoundKey();
+        $registration = $ceremony === 'registration';
+        $payload = $registration
+            ? $fixture->registration($context, withProof: true, compoundStatements: $badBrowserProof ? null : ['invalid packed', 'packed'])
+            : $fixture->payment($context, withProof: true);
+        if ($badBrowserProof) {
+            $payload['clientExtensionResults']['payment']['browserBoundSignature']['signature'] = 'AA';
+        } elseif (! $registration) {
+            $payload['response']['signature'] = 'AA';
+        }
+
+        try {
+            $credential = $this->parse($payload);
+            if ($registration) {
+                $verifier->register($credential, $fixture->registrationOptions(), Fixture::RP_ID, $context);
+            } else {
+                $verifier->verifyPayment($fixture->record(), $credential, $fixture->paymentOptions($context), Fixture::RP_ID, null, $context);
+            }
+            static::fail('The ceremony accepted only one of its two proofs.');
+        } catch (AuthenticatorResponseVerificationException $exception) {
+            static::assertStringContainsString($reason, $exception->getPrevious()?->getMessage() ?? '');
+        }
+    }
+
+    public static function failedIndependentProofs(): iterable
+    {
+        yield 'bad attestation with valid browser proof' => ['registration', false, 'Invalid attestation statement'];
+        yield 'bad browser proof with valid packed attestation' => ['registration', true, 'browserBoundSignature verification failed'];
+        yield 'bad passkey signature with valid browser proof' => ['payment', false, 'Invalid signature'];
+        yield 'bad browser proof with valid passkey signature' => ['payment', true, 'browserBoundSignature verification failed'];
+    }
+
+    #[Test]
+    #[DataProvider('noncanonicalKeyPolicies')]
+    public function preservesExistingKeyAcceptanceInBothProofModes(bool $registration, bool $required): void
+    {
+        $fixture = new Fixture();
+        $context = Fixture::context();
+        $payload = $registration
+            ? $fixture->registration($context, withProof: true, canonicalBrowserKey: false)
+            : $fixture->payment($context, withProof: true, canonicalBrowserKey: false);
+        $credential = $this->parse($payload);
+        $verifier = $this->factory->spcVerifier(new MockClock(Fixture::CLOCK))->withRequiredBrowserBoundKey($required);
+        $rs256 = PublicKeyCredentialParameters::createPk(Algorithms::COSE_ALGORITHM_RS256);
+
+        // The fixture uses an ES256 browser-bound key with the COSE labels in a different order.
+        if ($registration) {
+            $options = $fixture->registrationOptions();
+            $options->extensions = AuthenticationExtensions::create([PaymentExtension::register([$rs256])]);
+            $result = $verifier->register($credential, $options, Fixture::RP_ID, $context);
+            static::assertTrue($result->registrationPaymentVerified);
+        } else {
+            $options = $fixture->paymentOptions($context, [
+                'browserBoundPubKeyCredParams' => [$rs256],
+            ]);
+            $result = $verifier->verifyPayment($fixture->record(), $credential, $options, Fixture::RP_ID, null, $context);
+            static::assertNull($result->registrationPaymentVerified);
+        }
+        static::assertSame($fixture->credentialId, $result->credentialRecord->publicKeyCredentialId);
+    }
+
+    public static function noncanonicalKeyPolicies(): iterable
+    {
+        yield 'optional registration' => [true, false];
+        yield 'required registration' => [true, true];
+        yield 'optional payment' => [false, false];
+        yield 'required payment' => [false, true];
     }
 
     /**

@@ -11,7 +11,9 @@ use CBOR\NegativeIntegerObject;
 use CBOR\TextStringObject;
 use CBOR\UnsignedIntegerObject;
 use function chr;
+use Cose\Algorithm\Manager;
 use Cose\Algorithm\Signature\ECDSA\ECSignature;
+use Cose\Algorithm\Signature\ECDSA\ES256;
 use Cose\Algorithms;
 use Cose\Key\Ec2Key;
 use Cose\Key\Key;
@@ -35,6 +37,7 @@ use Webauthn\AuthenticatorAttestationResponse;
 use Webauthn\AuthenticatorAttestationResponseValidator;
 use Webauthn\AuthenticatorSelectionCriteria;
 use Webauthn\CeremonyStep\CeremonyStepManagerFactory;
+use Webauthn\CeremonyStep\CheckBrowserBoundSignature;
 use Webauthn\ClientDataCollector\ClientDataCollectorManager;
 use Webauthn\ClientDataCollector\PaymentClientDataCollector;
 use Webauthn\ClientDataCollector\WebauthnAuthenticationCollector;
@@ -47,12 +50,14 @@ use Webauthn\PublicKeyCredentialParameters;
 use Webauthn\PublicKeyCredentialRequestOptions;
 use Webauthn\PublicKeyCredentialRpEntity;
 use Webauthn\PublicKeyCredentialUserEntity;
+use Webauthn\SecurePaymentConfirmation\BrowserBoundSignatureVerifier;
 use Webauthn\SecurePaymentConfirmation\CollectedClientAdditionalPaymentData;
 use Webauthn\SecurePaymentConfirmation\CollectedClientAdditionalPaymentRegistrationData;
 use Webauthn\SecurePaymentConfirmation\CollectedClientPaymentData;
 use Webauthn\SecurePaymentConfirmation\PaymentCredentialInstrument;
 use Webauthn\SecurePaymentConfirmation\PaymentCurrencyAmount;
 use Webauthn\Tests\AbstractTestCase;
+use Webauthn\Tests\SpcCeremonyFixture;
 use Webauthn\TrustPath\EmptyTrustPath;
 
 /**
@@ -154,6 +159,62 @@ final class BrowserBoundSignatureTest extends AbstractTestCase
         $credentialRecord = $this->register(false, false);
 
         static::assertSame($this->credentialId, $credentialRecord->publicKeyCredentialId);
+    }
+
+    #[Test]
+    #[DataProvider('requiredProofCases')]
+    public function requiresProofAtTheExistingCeremonyStep(
+        bool $payment,
+        bool $key,
+        bool $signature,
+        bool $issuedForPayment,
+        ?string $failure,
+    ): void {
+        $fixture = new SpcCeremonyFixture();
+        $options = $payment
+            ? $fixture->paymentOptions(SpcCeremonyFixture::context())
+            : $fixture->registrationOptions();
+        if (! $issuedForPayment) {
+            $options->extensions = AuthenticationExtensions::create();
+        }
+        $response = $this->deserialize($payment
+            ? $this->payment($key, null)
+            : $this->registration($key, $signature))->response;
+        static::assertInstanceOf(
+            $payment ? AuthenticatorAssertionResponse::class : AuthenticatorAttestationResponse::class,
+            $response,
+        );
+        $step = new CheckBrowserBoundSignature(
+            new BrowserBoundSignatureVerifier(Manager::create()->add(ES256::create())),
+            required: true,
+        );
+        if ($failure !== null) {
+            $this->expectException(AuthenticatorResponseVerificationException::class);
+            $this->expectExceptionMessage($failure);
+        }
+
+        $step->process($fixture->record(), $response, $options, null, self::RP_ID);
+    }
+
+    public static function requiredProofCases(): iterable
+    {
+        yield 'registration without proof' => [false, false, false, true, 'Browser-bound proof is required'];
+        yield 'assertion without proof' => [true, false, false, true, 'Browser-bound proof is required'];
+        yield 'ordinary options' => [false, true, true, false, 'requires issued payment options'];
+        yield 'only a public key' => [false, true, false, true, 'browser-bound signature is missing'];
+        yield 'only a signature' => [false, false, true, true, 'no browser-bound public key'];
+        yield 'valid registration' => [false, true, true, true, null];
+        yield 'valid assertion' => [true, true, true, true, null];
+    }
+
+    #[Test]
+    public function theStandaloneProofStepIsOptionalByDefault(): void
+    {
+        $fixture = new SpcCeremonyFixture();
+        $response = $this->deserialize($this->registration(false, false))->response;
+        static::assertInstanceOf(AuthenticatorAttestationResponse::class, $response);
+        $step = new CheckBrowserBoundSignature(new BrowserBoundSignatureVerifier(Manager::create()->add(ES256::create())));
+        $step->process($fixture->record(), $response, $fixture->registrationOptions(), null, self::RP_ID);
     }
 
     #[Test]

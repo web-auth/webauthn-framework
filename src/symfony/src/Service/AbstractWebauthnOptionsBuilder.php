@@ -75,6 +75,8 @@ abstract class AbstractWebauthnOptionsBuilder
 
     protected ?SpcContext $spcContext = null;
 
+    private ?bool $requireBrowserBoundKey = null;
+
     private readonly ClockInterface $clock;
 
     public function __construct(
@@ -208,9 +210,22 @@ abstract class AbstractWebauthnOptionsBuilder
         return $clone;
     }
 
+    /**
+     * Store the proof requirement with this SPC issuance. The verifier may independently require proof.
+     */
+    public function withRequiredBrowserBoundKey(bool $required = true): static
+    {
+        $clone = clone $this;
+        $clone->requireBrowserBoundKey = $required;
+
+        return $clone;
+    }
+
     public function build(Request $request): JsonResponse
     {
         $context = $this->spcContext;
+        ($context !== null || $this->requireBrowserBoundKey === null)
+            || throw new LogicException('A browser-bound key policy requires SPC options.');
         if ($context !== null) {
             $this->scope !== self::DEFAULT_SCOPE || throw new LogicException('SPC requires a dedicated options scope.');
             $this->storage instanceof SpcOptionsStorage || throw new LogicException('SPC requires an SPC-compatible options store.');
@@ -233,7 +248,7 @@ abstract class AbstractWebauthnOptionsBuilder
             } else {
                 throw new LogicException('Unsupported SPC options.');
             }
-            $item = $item->withSpc($context);
+            $item = $item->withSpc($context)->withRequiredBrowserBoundKey($this->requireBrowserBoundKey ?? false);
         } else {
             $this->storage->store($item);
         }
