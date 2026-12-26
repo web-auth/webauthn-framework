@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace Webauthn\Tests\Bundle\Functional;
 
+use const E_USER_DEPRECATED;
 use Error;
 use Exception;
 use const JSON_THROW_ON_ERROR;
+use LogicException;
 use ParagonIE\ConstantTime\Base64UrlSafe;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
@@ -14,7 +16,9 @@ use Psr\Clock\ClockInterface;
 use Psr\EventDispatcher\EventDispatcherInterface;
 use Psr\Log\AbstractLogger;
 use Psr\Log\NullLogger;
+use function restore_error_handler;
 use RuntimeException;
+use function set_error_handler;
 use Stringable;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Clock\MockClock;
@@ -70,7 +74,7 @@ final class SpcIntegrationTest extends WebauthnTestCase
 
     #[Test]
     #[DataProvider('browserReplays')]
-    public function replaysTheSharedCredentialsWithTheBundle(string $store, string $case): void
+    public function replaysTheSharedCredentialsWithTheBundle(string $store, string $case, bool $required = false): void
     {
         $storage = $this->storage($store);
         $repository = new SaveableInMemoryCredentialRepository();
@@ -79,9 +83,17 @@ final class SpcIntegrationTest extends WebauthnTestCase
         $context = new SpcContext(...(array) $fixture->context);
         $this->clock()->modify('@' . ($context->expiresAt - 1));
         $issuerOrigin = 'https://issuer.example.test';
+        static::assertSame(
+            $expected->browserBoundProof,
+            isset($fixture->credential->clientExtensionResults->payment->browserBoundSignature),
+        );
+        if ($required && ! $expected->browserBoundProof) {
+            $this->expectException(WebauthnAuthenticationFailureException::class);
+        }
         if ($expected->ceremony === 'registration') {
             $options = $serializer->deserialize(json_encode($fixture->options, JSON_THROW_ON_ERROR), PublicKeyCredentialCreationOptions::class, 'json');
-            $storage->store(Item::create($options, $options->user, $issuerOrigin)->withScope('spc-enrollment')->withSpc($context));
+            $storage->store(Item::create($options, $options->user, $issuerOrigin)->withScope('spc-enrollment')
+                ->withSpc($context)->withRequiredBrowserBoundKey($required));
             $result = $this->verifiers()->forAttestation($options->rp->id)
                 ->withScope('spc-enrollment')->withSpc()->withOptionsStorage($storage)->withCredentialRepository($repository)
                 ->withAllowedOrigins([$context->origin])->withTopOriginValidator(new HostTopOriginValidator($context->topOrigin))
@@ -91,7 +103,8 @@ final class SpcIntegrationTest extends WebauthnTestCase
             $options = $serializer->deserialize(json_encode($fixture->options, JSON_THROW_ON_ERROR), PublicKeyCredentialRequestOptions::class, 'json');
             $record = $serializer->deserialize(json_encode($fixture->record, JSON_THROW_ON_ERROR), CredentialRecord::class, 'json');
             $repository->saveCredentialRecord($record);
-            $storage->store(Item::create($options, null, $issuerOrigin)->withScope('spc-payment')->withSpc($context));
+            $storage->store(Item::create($options, null, $issuerOrigin)->withScope('spc-payment')
+                ->withSpc($context)->withRequiredBrowserBoundKey($required));
             $result = $this->verifiers()->forAssertion($options->rpId)
                 ->withScope('spc-payment')->withSpc()->withOptionsStorage($storage)->withCredentialRepository($repository)
                 ->withAllowedOrigins([$context->origin])->withTopOriginValidator(new HostTopOriginValidator($context->topOrigin))
@@ -112,6 +125,7 @@ final class SpcIntegrationTest extends WebauthnTestCase
         foreach (['session', 'cache'] as $store) {
             foreach (['packed-registration', 'payment-assertion', 'chrome-top-level-registration', 'chrome-iframe-registration', 'chrome-top-level-payment', 'chrome-iframe-payment'] as $case) {
                 yield $store . ' ' . $case => [$store, $case];
+                yield $store . ' ' . $case . ' with required proof' => [$store, $case, true];
             }
         }
     }
@@ -886,6 +900,163 @@ final class SpcIntegrationTest extends WebauthnTestCase
     {
         yield 'session' => ['session'];
         yield 'cache' => ['cache'];
+    }
+
+    #[Test]
+    #[DataProvider('legacySessionPolicies')]
+    public function legacySessionsKeepTheirDeadlineAndHonorTheVerifierPolicy(
+        bool $required,
+        bool $proof,
+        int $secondsFromDeadline,
+        ?string $failure,
+    ): void {
+        $fixture = new Fixture();
+        $context = Fixture::context();
+        $storage = $this->storage('session');
+        $options = $fixture->paymentOptions($context);
+        $session = static::getContainer()->get(RequestStack::class)->getSession();
+        $session->set('WEBAUTHN_PUBLIC_KEY_OPTIONS-' . hash('xxh128', $options->challenge), [
+            'options' => $options,
+            'userEntity' => $fixture->registrationOptions()->user,
+            'ceremonyOrigin' => null,
+            'scope' => 'spc-payment',
+            'spcContext' => (array) $context,
+        ]);
+        $this->clock()->modify('@' . ($context->expiresAt + $secondsFromDeadline));
+        $verifier = $this->verifiers()->forAssertion(Fixture::RP_ID)->withSpc()->withScope('spc-payment')
+            ->withOptionsStorage($storage)->withCredentialRepository(new SaveableInMemoryCredentialRepository([$fixture->record()]))
+            ->withAllowedOrigins([Fixture::ORIGIN])->withRequiredBrowserBoundKey($required);
+
+        if ($failure !== null) {
+            $this->expectException($failure);
+        }
+        set_error_handler(static fn (): bool => true, E_USER_DEPRECATED);
+        try {
+            $result = $verifier->verify($this->request($fixture->payment($context, withProof: $proof)));
+        } finally {
+            restore_error_handler();
+        }
+        static::assertSame($fixture->credentialId, $result->spc?->credentialRecord->publicKeyCredentialId);
+    }
+
+    public static function legacySessionPolicies(): iterable
+    {
+        yield 'optional proof at the existing deadline minus one second' => [false, false, -1, null];
+        yield 'valid proof satisfying the current verifier' => [true, true, -1, null];
+        yield 'missing proof refused by the current verifier' => [true, false, -1, WebauthnAuthenticationFailureException::class];
+        yield 'expired legacy session' => [false, false, 0, BadRequestHttpException::class];
+    }
+
+    #[Test]
+    #[DataProvider('proofPolicies')]
+    public function appliesTheStricterIssuedOrVerificationPolicy(
+        string $store,
+        string $ceremony,
+        bool $issuedRequired,
+        bool $verifierRequired,
+        bool $withProof,
+    ): void {
+        $fixture = new Fixture();
+        $context = Fixture::context();
+        $storage = $this->storage($store);
+        $registration = $ceremony !== 'payment';
+        $conditional = $ceremony === 'conditional';
+        $repository = new SaveableInMemoryCredentialRepository($registration ? [] : [$fixture->record()]);
+        $builder = $registration
+            ? $this->creation($fixture, $context, $storage)->withMediation($conditional ? 'conditional' : null)
+            : $this->payment($fixture, $context, $storage);
+        $configuredBuilder = $issuedRequired && ! $withProof
+            ? $builder->withRequiredBrowserBoundKey()
+            : $builder->withRequiredBrowserBoundKey($issuedRequired);
+        static::assertNotSame($builder, $configuredBuilder);
+        $issued = $configuredBuilder->build($this->request([
+            'requireBrowserBoundKey' => false,
+        ]));
+        $json = json_decode((string) $issued->getContent(), true, flags: JSON_THROW_ON_ERROR);
+        static::assertArrayNotHasKey('requireBrowserBoundKey', $json);
+        $envelope = $registration
+            ? $fixture->registration(
+                $context,
+                $conditional || $withProof ? true : null,
+                withProof: $withProof,
+                flags: $conditional ? AuthenticatorData::FLAG_UV : AuthenticatorData::FLAG_UV | AuthenticatorData::FLAG_UP,
+                clientChanges: $this->issuedChallenge($issued),
+                withAttestation: false,
+            )
+            : $fixture->payment($context, withProof: $withProof, clientChanges: $this->issuedChallenge($issued));
+        $verifier = $registration
+            ? $this->verifiers()->forAttestation(Fixture::RP_ID)->withScope('spc-enrollment')
+            : $this->verifiers()->forAssertion(Fixture::RP_ID)->withScope('spc-payment');
+        $configuredVerifier = $verifierRequired && ! $withProof
+            ? $verifier->withRequiredBrowserBoundKey()
+            : $verifier->withRequiredBrowserBoundKey($verifierRequired);
+        static::assertNotSame($verifier, $configuredVerifier);
+        $configuredVerifier = $configuredVerifier->withSpc()->withOptionsStorage($storage)->withCredentialRepository($repository)
+            ->withAllowedOrigins([Fixture::ORIGIN]);
+
+        if (! $withProof && ($issuedRequired || $verifierRequired)) {
+            $this->expectException(WebauthnAuthenticationFailureException::class);
+            try {
+                $configuredVerifier->verify($this->request($envelope));
+            } finally {
+                static::assertSame(! $registration, $repository->has($fixture->credentialId));
+            }
+
+            return;
+        }
+
+        $result = $configuredVerifier->verify($this->request($envelope));
+        static::assertSame($fixture->credentialId, $result->spc?->credentialRecord->publicKeyCredentialId);
+        static::assertSame($registration ? $withProof : null, $result->spc?->registrationPaymentVerified);
+        static::assertSame(! $registration || $withProof, $repository->has($fixture->credentialId));
+    }
+
+    public static function proofPolicies(): iterable
+    {
+        foreach (['session', 'cache'] as $store) {
+            foreach (['interactive', 'conditional', 'payment'] as $ceremony) {
+                foreach ([
+                    'optional on both' => [false, false],
+                    'issuer requires' => [true, false],
+                    'verifier requires' => [false, true],
+                    'both require' => [true, true],
+                ] as $policy => [$issuer, $verifier]) {
+                    yield "{$store} {$ceremony} {$policy} without proof" => [$store, $ceremony, $issuer, $verifier, false];
+                }
+                yield "{$store} {$ceremony} required with proof" => [$store, $ceremony, true, true, true];
+            }
+        }
+    }
+
+    #[Test]
+    #[DataProvider('ordinaryProofPolicyEndpoints')]
+    public function rejectsProofPolicyOnOrdinaryEndpoints(string $endpoint, bool $required): void
+    {
+        $fixture = new Fixture();
+        $options = static::getContainer()->get(WebauthnOptionsResponse::class);
+        $helper = match ($endpoint) {
+            'creation' => $options->forCreation(Fixture::RP_ID, $fixture->registrationOptions()->user),
+            'request' => $options->forRequest(Fixture::RP_ID),
+            'attestation' => $this->verifiers()->forAttestation(Fixture::RP_ID),
+            'assertion' => $this->verifiers()->forAssertion(Fixture::RP_ID),
+        };
+        $helper = $helper->withRequiredBrowserBoundKey($required);
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('A browser-bound key policy requires SPC');
+        if ($helper instanceof WebauthnCreationOptionsBuilder || $helper instanceof WebauthnRequestOptionsBuilder) {
+            $helper->build($this->request());
+        } else {
+            $helper->verify($this->request());
+        }
+    }
+
+    public static function ordinaryProofPolicyEndpoints(): iterable
+    {
+        foreach (['creation', 'request', 'attestation', 'assertion'] as $endpoint) {
+            yield "{$endpoint} true" => [$endpoint, true];
+            yield "{$endpoint} false" => [$endpoint, false];
+        }
     }
 
     private function creation(Fixture $fixture, SpcContext $context, OptionsStorage $storage): WebauthnCreationOptionsBuilder

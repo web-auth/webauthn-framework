@@ -70,6 +70,8 @@ final class CeremonyStepManagerFactory implements CanDispatchEvents
 
     private bool $strictSpc = false;
 
+    private bool $requireBrowserBoundKey = false;
+
     public function __construct()
     {
         $this->counterChecker = new ThrowExceptionIfInvalid();
@@ -210,9 +212,11 @@ final class CeremonyStepManagerFactory implements CanDispatchEvents
         PublicKeyCredentialCreationOptions|PublicKeyCredentialRequestOptions $options,
         ?ClientDataCollector $paymentCollector = null,
         ?Closure $onClientDataBindingVerified = null,
+        bool $requireBrowserBoundKey = false,
     ): CeremonyStepManager {
         $factory = clone $this;
         $factory->strictSpc = true;
+        $factory->requireBrowserBoundKey = $requireBrowserBoundKey;
         $factory->extensionOutputCheckerHandler = clone $this->extensionOutputCheckerHandler;
         $factory->extensionOutputCheckerHandler->add(new PaymentExtensionOutputChecker());
         if ($factory->counterChecker instanceof ThrowExceptionIfInvalid) {
@@ -257,7 +261,7 @@ final class CeremonyStepManagerFactory implements CanDispatchEvents
             new CheckBackupBitsAreConsistent(),
             new CheckExtensions($this->extensionOutputCheckerHandler),
             new CheckSignature($this->algorithmManager),
-            new CheckBrowserBoundSignature(new BrowserBoundSignatureVerifier($this->algorithmManager)),
+            $this->browserBoundSignatureStep(),
             new CheckBackupEligibilityIsUnchanged(),
             new CheckCounter($this->counterChecker),
         ]);
@@ -332,11 +336,19 @@ final class CeremonyStepManagerFactory implements CanDispatchEvents
             new CheckAlgorithm(),
             new CheckExtensions($this->extensionOutputCheckerHandler),
             new CheckAttestationFormatIsKnownAndValid($this->attestationStatementSupportManager, $onClientDataBindingVerified),
-            new CheckBrowserBoundSignature(new BrowserBoundSignatureVerifier($this->algorithmManager)),
+            $this->browserBoundSignatureStep(),
             new CheckHasAttestedCredentialData(),
             $metadataStatementChecker,
             new CheckCredentialId(),
         ]);
+    }
+
+    private function browserBoundSignatureStep(): CheckBrowserBoundSignature
+    {
+        return new CheckBrowserBoundSignature(
+            new BrowserBoundSignatureVerifier($this->algorithmManager),
+            required: $this->requireBrowserBoundKey,
+        );
     }
 
     /**
