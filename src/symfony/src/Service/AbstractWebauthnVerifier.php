@@ -98,6 +98,8 @@ abstract class AbstractWebauthnVerifier implements CanLogData, CanDispatchEvents
 
     protected ?SpcContext $spcContext = null;
 
+    private ?bool $requireBrowserBoundKey = null;
+
     protected ?SpcResult $spcResult = null;
 
     public function __construct(
@@ -237,8 +239,21 @@ abstract class AbstractWebauthnVerifier implements CanLogData, CanDispatchEvents
         return $clone;
     }
 
+    /**
+     * Require proof for SPC verification. Passing false still honors a requirement stored at issuance.
+     */
+    public function withRequiredBrowserBoundKey(bool $required = true): static
+    {
+        $clone = clone $this;
+        $clone->requireBrowserBoundKey = $required;
+
+        return $clone;
+    }
+
     public function verify(Request $request): WebauthnVerificationResult
     {
+        ($this->spc || $this->requireBrowserBoundKey === null)
+            || throw new LogicException('A browser-bound key policy requires SPC verification.');
         if ($this->spc) {
             $this->scope !== AbstractWebauthnOptionsBuilder::DEFAULT_SCOPE
                 || throw new LogicException('SPC requires a dedicated options scope.');
@@ -265,6 +280,7 @@ abstract class AbstractWebauthnVerifier implements CanLogData, CanDispatchEvents
             $verifier = clone $this;
             $verifier->spcContext = $context;
             $verifier->spcCredential = $credential;
+            $verifier->requireBrowserBoundKey = $item->requiresBrowserBoundKey() || $this->requireBrowserBoundKey === true;
         }
 
         try {
@@ -323,7 +339,7 @@ abstract class AbstractWebauthnVerifier implements CanLogData, CanDispatchEvents
         $verifier = $factory->spcVerifier($this->clock);
         $verifier->setLogger($this->logger);
 
-        return $verifier;
+        return $verifier->withRequiredBrowserBoundKey($this->requireBrowserBoundKey === true);
     }
 
     abstract protected function ensureResponseMatches(AuthenticatorResponse $response): void;

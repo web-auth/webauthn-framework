@@ -28,6 +28,8 @@ use Webauthn\PublicKeyCredentialRequestOptions;
 
 final class SpcVerifier implements CanLogData
 {
+    private bool $requireBrowserBoundKey = false;
+
     private LoggerInterface $logger;
 
     /**
@@ -44,6 +46,17 @@ final class SpcVerifier implements CanLogData
     public function setLogger(LoggerInterface $logger): void
     {
         $this->logger = $logger;
+    }
+
+    /**
+     * Require a verified browser-bound key and signature for both SPC ceremonies on the returned verifier.
+     */
+    public function withRequiredBrowserBoundKey(bool $required = true): self
+    {
+        $verifier = clone $this;
+        $verifier->requireBrowserBoundKey = $required;
+
+        return $verifier;
     }
 
     /**
@@ -79,6 +92,7 @@ final class SpcVerifier implements CanLogData
                 onClientDataBindingVerified: static function () use (&$attestationBindsClientData): void {
                     $attestationBindsClientData = true;
                 },
+                requireBrowserBoundKey: $this->requireBrowserBoundKey,
             );
             $validator = AuthenticatorAttestationResponseValidator::create($ceremony);
             $validator->setEventDispatcher($this->eventDispatcher);
@@ -133,7 +147,11 @@ final class SpcVerifier implements CanLogData
                 || throw AuthenticatorResponseVerificationException::create('Invalid SPC payment credential or account.');
 
             $validator = AuthenticatorAssertionResponseValidator::create(
-                $this->factory->spcCeremony($options, new SpcPaymentClientDataCollector($terms))
+                $this->factory->spcCeremony(
+                    $options,
+                    new SpcPaymentClientDataCollector($terms),
+                    requireBrowserBoundKey: $this->requireBrowserBoundKey,
+                )
             );
             $validator->setEventDispatcher($this->eventDispatcher);
             $record = $validator->check($record, $response, $options, $host, $userHandle);

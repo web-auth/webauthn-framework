@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Webauthn\Tests\Bundle\Unit\Security\Storage;
 
+use LogicException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -113,6 +114,7 @@ final class ItemTest extends TestCase
         static::assertInstanceOf(PublicKeyCredentialRequestOptions::class, $item->getPublicKeyCredentialOptions());
         static::assertNull($item->getPublicKeyCredentialUserEntity());
         static::assertNull($item->getSpcContext());
+        static::assertFalse($item->requiresBrowserBoundKey());
     }
 
     #[Test]
@@ -130,6 +132,22 @@ final class ItemTest extends TestCase
         static::assertSame('spc-payment', $marked->getScope());
         static::assertFalse($marked->isRedeemableBy('spc-payment'));
         static::assertFalse($marked->withScope(null)->isRedeemableBy(null));
+        $required = $marked->withRequiredBrowserBoundKey();
+        static::assertFalse($marked->requiresBrowserBoundKey());
+        static::assertTrue($required->requiresBrowserBoundKey());
+        static::assertFalse($required->withRequiredBrowserBoundKey(false)->requiresBrowserBoundKey());
+        static::assertTrue($required->requiresBrowserBoundKey());
+    }
+
+    #[Test]
+    public function cannotRequireBrowserBoundProofOnAnOrdinaryItem(): void
+    {
+        $ordinary = Item::create($this->options(), null);
+        static::assertFalse($ordinary->withRequiredBrowserBoundKey(false)->requiresBrowserBoundKey());
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('A browser-bound key requirement needs an SPC item.');
+        $ordinary->withRequiredBrowserBoundKey();
     }
 
     private function options(): PublicKeyCredentialRequestOptions

@@ -184,12 +184,18 @@ final readonly class SpcCeremonyFixture
         bool $withAttestation = true,
         ?array $compoundStatements = null,
         string $aaguid = '00000000-0000-0000-0000-000000000000',
+        bool $canonicalBrowserKey = true,
     ): array {
         $fields = $this->clientData($context, 'webauthn.create');
         if ($withPayment !== null) {
             $fields['payment'] = $withPayment ? (object) [] : [];
         }
-        [$clientData, $extensions] = $this->encodeClientData(array_replace($fields, $clientChanges), $withProof, $bom);
+        [$clientData, $extensions] = $this->encodeClientData(
+            array_replace($fields, $clientChanges),
+            $withProof,
+            $bom,
+            $canonicalBrowserKey,
+        );
         $authData = $this->authenticatorData($rpId, $flags | AuthenticatorData::FLAG_AT, 0)
             . Uuid::fromString($aaguid)->toBinary()
             . pack('n', strlen($this->credentialId))
@@ -259,12 +265,18 @@ final readonly class SpcCeremonyFixture
         string $rpId = self::RP_ID,
         bool $bom = false,
         ?string $extensions = null,
+        bool $canonicalBrowserKey = true,
     ): array {
         $terms ??= self::terms($context);
         $fields = $this->clientData($context, 'payment.get') + [
             'payment' => $terms,
         ];
-        [$clientData, $clientExtensions] = $this->encodeClientData(array_replace($fields, $clientChanges), $withProof, $bom);
+        [$clientData, $clientExtensions] = $this->encodeClientData(
+            array_replace($fields, $clientChanges),
+            $withProof,
+            $bom,
+            $canonicalBrowserKey,
+        );
         $authData = $this->authenticatorData($rpId, $flags, $counter) . ($extensions ?? '');
 
         return $this->envelope([
@@ -292,12 +304,12 @@ final readonly class SpcCeremonyFixture
         return $fields;
     }
 
-    private function encodeClientData(array $fields, bool $withProof, bool $bom): array
+    private function encodeClientData(array $fields, bool $withProof, bool $bom, bool $canonicalBrowserKey): array
     {
         if ($withProof) {
             $fields['payment'] = (array) ($fields['payment'] ?? []);
             $fields['payment']['browserBoundPublicKey'] = Base64UrlSafe::encodeUnpadded(
-                SpcRegistrationFixture::coseKey($this->browserKey)
+                SpcRegistrationFixture::coseKey($this->browserKey, canonical: $canonicalBrowserKey)
             );
         }
         $bytes = ($bom ? "\xEF\xBB\xBF" : '') . json_encode($fields, JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT);
