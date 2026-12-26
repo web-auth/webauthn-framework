@@ -35,7 +35,7 @@ use Webauthn\Util\Base64;
  *
  * The user agent produces both or neither: it omits them when it cannot create or bind a browser-bound key, for
  * instance when it supports none of the requested algorithms. So:
- *   - neither present: the ceremony goes on with the passkey signature alone, as the specification allows;
+ *   - neither present: the ceremony goes on without browser-bound proof unless it was required;
  *   - both present: the signature must verify against the public key, or the ceremony fails;
  *   - only one of them, or a malformed value: the ceremony fails. The public key sits in the client data, which the
  *     authenticator signs at authentication, so a signature missing next to it means the client dropped it, typically
@@ -54,6 +54,7 @@ final readonly class CheckBrowserBoundSignature implements CeremonyStep
 
     public function __construct(
         private BrowserBoundSignatureVerifier $verifier,
+        private bool $required = false,
     ) {
         $this->denormalizer = new Serializer([
             new CollectedClientAdditionalPaymentRegistrationDataDenormalizer(),
@@ -69,12 +70,20 @@ final readonly class CheckBrowserBoundSignature implements CeremonyStep
         string $host
     ): void {
         if (! $publicKeyCredentialOptions->extensions->has('payment')) {
+            ! $this->required || throw AuthenticatorResponseVerificationException::create(
+                'Browser-bound proof requires issued payment options.'
+            );
+
             return;
         }
 
         $publicKey = $this->browserBoundPublicKey($authenticatorResponse->clientDataJSON);
         $signature = self::browserBoundSignature($authenticatorResponse->clientExtensionResults);
         if ($publicKey === null && $signature === null) {
+            ! $this->required || throw AuthenticatorResponseVerificationException::create(
+                'Browser-bound proof is required for this ceremony.'
+            );
+
             return;
         }
         $publicKey !== null || throw AuthenticatorResponseVerificationException::create(
