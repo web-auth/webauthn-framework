@@ -458,7 +458,7 @@ final class WebauthnResponseVerifierTest extends TestCase
                 )
             ),
             storage: $this->storageWith(PublicKeyCredentialCreationOptions::create(
-                rp: PublicKeyCredentialRpEntity::create('', 'localhost'),
+                rp: PublicKeyCredentialRpEntity::create('localhost'),
                 user: PublicKeyCredentialUserEntity::create('alice', 'user-handle', 'Alice'),
                 challenge: $challenge,
                 pubKeyCredParams: [PublicKeyCredentialParameters::createPk(-7)],
@@ -1175,7 +1175,7 @@ final class WebauthnResponseVerifierTest extends TestCase
     private function creationOptions(string $rpId = 'example.com'): PublicKeyCredentialCreationOptions
     {
         return PublicKeyCredentialCreationOptions::create(
-            rp: PublicKeyCredentialRpEntity::create('', $rpId),
+            rp: PublicKeyCredentialRpEntity::create($rpId),
             user: PublicKeyCredentialUserEntity::create('alice', 'user-handle', 'Alice'),
             challenge: random_bytes(32),
         );

@@ -15,9 +15,8 @@ use Webauthn\CeremonyStep\CeremonyStepManagerFactory;
 use Webauthn\Util\PdpPublicSuffixResolver;
 
 /**
- * The "/.well-known/webauthn" endpoint of Related Origin Requests publishes "webauthn.related_origins.origins", a list
- * independent from the origins the verifiers accept. When that list is empty, the endpoint keeps publishing the
- * deprecated "webauthn.allowed_origins", as it did before the list existed.
+ * The "/.well-known/webauthn" endpoint of Related Origin Requests publishes "webauthn.related_origins.origins" only, a
+ * list independent from the origins the verifiers accept.
  *
  * @see https://github.com/web-auth/webauthn-framework/issues/1020
  * @see https://www.w3.org/TR/webauthn-3/#sctn-related-origins
@@ -69,48 +68,9 @@ final class RelatedOriginsEndpointTest extends AbstractExtensionTestCase
     }
 
     #[Test]
-    public function theRelatedOriginsTakePrecedenceOverTheAllowedOrigins(): void
-    {
-        $this->load([
-            'allowed_origins' => ['https://login.example.com'],
-            'related_origins' => [
-                'origins' => ['https://example.com', 'https://example.co.uk'],
-            ],
-        ]);
-        $this->processCompilerPass();
-
-        $this->assertContainerBuilderHasServiceDefinitionWithArgument(
-            AllowedOriginsController::class,
-            0,
-            ['https://example.com', 'https://example.co.uk']
-        );
-        $this->assertContainerBuilderHasServiceDefinitionWithMethodCall(
-            CeremonyStepManagerFactory::class,
-            'setAllowedOrigins',
-            [['https://login.example.com'], false]
-        );
-    }
-
-    #[Test]
-    public function theEndpointFallsBackToTheAllowedOrigins(): void
-    {
-        $this->load([
-            'allowed_origins' => ['https://login.example.com', 'https://example.co.uk'],
-        ]);
-        $this->processCompilerPass();
-
-        $this->assertContainerBuilderHasServiceDefinitionWithArgument(
-            AllowedOriginsController::class,
-            0,
-            ['https://login.example.com', 'https://example.co.uk']
-        );
-    }
-
-    #[Test]
     public function theLabelLimitIsCheckedOnTheRelatedOrigins(): void
     {
         $this->load([
-            'allowed_origins' => ['https://login.example.com'],
             'related_origins' => [
                 'origins' => ['https://example.com', 'https://example.co.uk'],
                 'public_suffix_resolver' => 'app.public_suffix_resolver',

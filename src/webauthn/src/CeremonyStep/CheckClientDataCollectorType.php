@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Webauthn\CeremonyStep;
 
-use function trigger_deprecation;
 use Webauthn\AuthenticatorAssertionResponse;
 use Webauthn\AuthenticatorAttestationResponse;
 use Webauthn\ClientDataCollector\ClientDataCollectorManager;
@@ -12,7 +11,6 @@ use Webauthn\ClientDataCollector\WebauthnAuthenticationCollector;
 use Webauthn\CredentialRecord;
 use Webauthn\PublicKeyCredentialCreationOptions;
 use Webauthn\PublicKeyCredentialRequestOptions;
-use Webauthn\PublicKeyCredentialSource;
 
 final readonly class CheckClientDataCollectorType implements CeremonyStep
 {
@@ -32,14 +30,6 @@ final readonly class CheckClientDataCollectorType implements CeremonyStep
         ?string $userHandle,
         string $host
     ): void {
-        if ($credentialRecord instanceof PublicKeyCredentialSource) {
-            trigger_deprecation(
-                'web-auth/webauthn-lib',
-                '5.3',
-                'Passing a PublicKeyCredentialSource to "%s::process()" is deprecated, pass a CredentialRecord instead.',
-                self::class
-            );
-        }
         $this->clientDataCollectorManager->collect(
             $authenticatorResponse->clientDataJSON,
             $publicKeyCredentialOptions,

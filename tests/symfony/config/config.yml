@@ -55,6 +55,9 @@ services:
   Webauthn\Tests\Bundle\Functional\HomeController:
     autowire: true
     tags: [ 'controller.service_arguments' ]
+  Webauthn\Tests\Bundle\Functional\RegistrationOptionsController:
+    autowire: true
+    tags: [ 'controller.service_arguments' ]
   Webauthn\Tests\Bundle\Functional\SecurityController:
     autowire: true
     tags: [ 'controller.service_arguments' ]
@@ -82,8 +85,6 @@ services:
       - '@mds_single_file_1'
   ### MDS ###
 
-  Webauthn\Tests\Bundle\Functional\FailureHandler: ~
-  Webauthn\Tests\Bundle\Functional\SuccessHandler: ~
   Webauthn\Tests\Bundle\Functional\CustomSessionStorage:
     arguments:
       - '@request_stack'
@@ -120,53 +121,13 @@ webauthn:
   credential_repository: 'Webauthn\Tests\Bundle\Functional\PublicKeyCredentialSourceRepository'
   user_repository: 'Webauthn\Tests\Bundle\Functional\PublicKeyCredentialUserEntityRepository'
   options_storage: 'Webauthn\Tests\Bundle\Functional\CustomSessionStorage'
-  allowed_origins:
-    - 'https://localhost'
-    - 'https://localhost:8443'
-    - 'https://bar.acme'
-    - 'https://webauthn.spomky-labs.com'
-    - 'https://spomky-webauthn.herokuapp.com'
-  allow_subdomains: false
-  controllers:
-    enabled: true
-    creation:
-      test:
-        hide_existing_credentials: true
-        options_path: '/devices/add/options'
-        result_path: '/devices/add'
-        user_entity_guesser: 'Webauthn\Bundle\Security\Guesser\CurrentUserEntityGuesser'
-        # Per-controller override of the root `allowed_origins`, scoped to this
-        # controller only. Its presence is asserted by ControllersConfigOriginOverrideTest.
-        allowed_origins:
-          - 'https://creation-test.example'
-        allow_subdomains: true
-    request:
-      test:
-        options_path: '/devices/test/options'
-        result_path: '/devices/test'
-        # Per-controller override of the root `allowed_origins`, scoped to this
-        # controller only. Its presence is asserted by ControllersConfigOriginOverrideTest.
-        allowed_origins:
-          - 'https://request-test.example'
-        allow_subdomains: false
-  creation_profiles:
-    default:
-      rp:
-        name: 'My other application'
-        id: 'localhost'
-      challenge_length: 32
-      authenticator_selection_criteria:
-        authenticator_attachment: !php/const Webauthn\AuthenticatorSelectionCriteria::AUTHENTICATOR_ATTACHMENT_NO_PREFERENCE
-        require_resident_key: false
-        user_verification: !php/const Webauthn\AuthenticatorSelectionCriteria::USER_VERIFICATION_REQUIREMENT_PREFERRED
-        resident_key: !php/const Webauthn\AuthenticatorSelectionCriteria::RESIDENT_KEY_REQUIREMENT_REQUIRED
-      extensions: [ ]
-      attestation_conveyance: !php/const Webauthn\PublicKeyCredentialCreationOptions::ATTESTATION_CONVEYANCE_PREFERENCE_NONE
-  request_profiles:
-    default:
-      rp_id: 'localhost'
-      challenge_length: 32
-      user_verification: !php/const Webauthn\AuthenticatorSelectionCriteria::USER_VERIFICATION_REQUIREMENT_PREFERRED
+  related_origins:
+    origins:
+      - 'https://localhost'
+      - 'https://localhost:8443'
+      - 'https://bar.acme'
+      - 'https://webauthn.spomky-labs.com'
+      - 'https://spomky-webauthn.herokuapp.com'
   metadata:
     enabled: true
     mds_repository: 'Webauthn\Tests\Bundle\Functional\MetadataStatementRepository'
@@ -195,19 +156,6 @@ security:
     main:
       provider: default
       custom_authenticator: 'Webauthn\Tests\Bundle\Functional\WebauthnAuthenticator'
-      webauthn:
-        failure_handler: 'Webauthn\Tests\Bundle\Functional\FailureHandler'
-        success_handler: 'Webauthn\Tests\Bundle\Functional\SuccessHandler'
-        registration:
-          enabled: true
-          routes:
-            options_path: '/api/register/options'
-            result_path: '/api/register'
-        authentication:
-          enabled: true
-          routes:
-            options_path: '/api/login/options'
-            result_path: '/api/login'
       logout:
         path: /logout
         target: /
@@ -215,7 +163,6 @@ security:
   access_control:
     - { path: '^/devices/add',  roles: 'ROLE_USER', requires_channel: 'https' }
     - { path: '^/logout',  roles: 'PUBLIC_ACCESS' , requires_channel: 'https' }
-    - { path: '^/api/login',  roles: 'PUBLIC_ACCESS' , requires_channel: 'https' }
     - { path: '^/api/register',  roles: 'PUBLIC_ACCESS' , requires_channel: 'https' }
     - { path: '^/admin',  roles: 'ROLE_ADMIN', requires_channel: 'https' }
     - { path: '^/page',   roles: 'ROLE_USER', requires_channel: 'https' }

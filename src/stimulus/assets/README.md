@@ -11,7 +11,7 @@ The full documentation, with the Symfony integration, is at
 
 - 🔐 **Passwordless authentication** with WebAuthn/FIDO2
 - 🔑 **Passkey support** (biometrics, security keys, platform authenticators)
-- 🎯 **Three specialized controllers**: authentication, registration, and legacy combined
+- 🎯 **Two specialized controllers**: authentication and registration
 - 🌐 **Browser autofill support** (conditional UI)
 - 📱 **Platform authenticator detection** (Face ID, Touch ID, Windows Hello)
 - ⚡ **Event-driven architecture** for custom integrations
@@ -105,27 +105,6 @@ Handles new credential registration (user sign-up).
 - Authenticator attachment preferences
 - Auto-register mode (conditional create)
 
-### 3. Legacy Controller (`controller.js`)
-
-Combined controller for backward compatibility. Handles both registration and authentication. Its values are
-described in the [Symfony UX documentation](https://docs.spomky-labs.com/webauthn/latest/symfony-ux/user-authentication/).
-
-```html
-<form data-controller="webauthn">
-    <!-- Registration -->
-    <button data-action="webauthn#signup">Sign Up</button>
-
-    <!-- Authentication -->
-    <button data-action="webauthn#signin">Sign In</button>
-</form>
-```
-
-> **Deprecated since 5.3.x**: importing this controller as `@web-auth/webauthn-stimulus/webauthn` is deprecated and will be removed in 6.0. Use the canonical name `@web-auth/webauthn-stimulus` and pull the `WebauthnController` named export instead:
->
-> ```javascript
-> import { WebauthnController } from '@web-auth/webauthn-stimulus';
-> ```
-
 ## Signal API helpers (since 5.4)
 
 Three small helpers wrap the [WebAuthn L3 §5.1.10](https://www.w3.org/TR/webauthn-3/#sctn-signal-methods) signal methods. Each one feature-detects the matching `PublicKeyCredential.signalXxx()` static method, silently no-ops on user agents that do not ship it (Firefox, older Safari) and swallows the spec-defined `TypeError` / `SecurityError` so the application flow never breaks.
@@ -149,7 +128,7 @@ await dispatchUnknownCredential({ rpId: 'example.com', credentialId: 'aabbcc' })
 await dispatchSignals(serverResponse);
 ```
 
-`AuthenticationController`, `RegistrationController` and `WebauthnController` all auto-pickup the `signals` envelope after a successful verify call. Privacy gates per W3C §14.6.3:
+`AuthenticationController` and `RegistrationController` both auto-pickup the `signals` envelope after a successful verify call. Privacy gates per W3C §14.6.3:
 
 - `dispatchUnknownCredential` is safe to expose to an unauthenticated caller (the credential id is one the caller already presented).
 - `dispatchAllAcceptedCredentials` and `dispatchCurrentUserDetails` carry PII (full credential id list, user handle plus display strings) and MUST only be emitted for an authenticated user.
@@ -217,37 +196,7 @@ document.addEventListener('webauthn:authentication:credential', (event) => {
 });
 ```
 
-`unlockVault()` stands for your own code, typically a base64url decoding followed by HKDF with Web Crypto. The legacy controller does not send the PRF results either.
-
-### Legacy Controller
-
-#### Success Events
-
-- `webauthn:connect` - Controller connected
-- `webauthn:options:request` - Options requested
-- `webauthn:options:success` - Options received
-- `webauthn:authenticator:response` - Authenticator responded
-- `webauthn:attestation:success` - Registration successful
-- `webauthn:assertion:success` - Authentication successful
-
-#### Error Events
-
-- `webauthn:unsupported` - WebAuthn not supported
-- `webauthn:options:failure` - Failed to get options
-- `webauthn:attestation:failure` - Registration failed
-- `webauthn:assertion:failure` - Authentication failed
-
-#### Event Handling Example
-
-```javascript
-document.addEventListener('webauthn:assertion:success', (event) => {
-    console.log('Authentication successful!', event.detail);
-});
-
-document.addEventListener('webauthn:assertion:failure', (event) => {
-    console.error('Authentication failed:', event.detail.exception);
-});
-```
+`unlockVault()` stands for your own code, typically a base64url decoding followed by HKDF with Web Crypto.
 
 ## Server-Side Integration
 
@@ -267,7 +216,7 @@ See [@simplewebauthn/server](https://simplewebauthn.dev/docs/packages/server) fo
 
 ## Symfony Integration
 
-This npm package is the canonical and only maintained source for the Stimulus controllers — install it from your asset pipeline and register the controllers from your JavaScript code. The package ships a `symfony.importmap` configuration so Symfony AssetMapper resolves the canonical sub-paths (`/authentication`, `/registration`, `/webauthn`) out of the box.
+This npm package is the canonical and only maintained source for the Stimulus controllers — install it from your asset pipeline and register the controllers from your JavaScript code. The package ships a `symfony.importmap` configuration so Symfony AssetMapper resolves the canonical sub-paths (`/authentication`, `/registration`, `/signals`) out of the box.
 
 ### With Symfony AssetMapper (recommended)
 
@@ -279,12 +228,11 @@ Then register the controllers in your Stimulus bootstrap (typically `assets/boot
 
 ```javascript
 import { Application } from '@hotwired/stimulus';
-import { AuthenticationController, RegistrationController, WebauthnController } from '@web-auth/webauthn-stimulus';
+import { AuthenticationController, RegistrationController } from '@web-auth/webauthn-stimulus';
 
 const app = Application.start();
 app.register('web-auth--webauthn-stimulus--authentication', AuthenticationController);
 app.register('web-auth--webauthn-stimulus--registration', RegistrationController);
-app.register('web-auth--webauthn-stimulus', WebauthnController);
 ```
 
 You can now use the `stimulus_controller()` Twig helper as usual:

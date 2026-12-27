@@ -24,8 +24,6 @@
       <directory>./../src</directory>
     </include>
     <exclude>
-      <file>../src/symfony/src/Controller/DummyController.php</file>
-      <file>../src/symfony/src/Controller/DummyControllerFactory.php</file>
       <file>../src/symfony/src/Repository/DummyPublicKeyCredentialSourceRepository.php</file>
       <file>../src/symfony/src/Repository/DummyPublicKeyCredentialUserEntityRepository.php</file>
     </exclude>

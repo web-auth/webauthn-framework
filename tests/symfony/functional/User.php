@@ -13,20 +13,18 @@ final class User extends PublicKeyCredentialUserEntity implements UserInterface
         string $name,
         string $id,
         string $displayName,
-        ?string $icon = null,
         private readonly array $roles = []
     ) {
-        parent::__construct($name, $id, $displayName, $icon);
+        parent::__construct($name, $id, $displayName);
     }
 
     public static function create(
         string $name,
         string $id,
         string $displayName,
-        ?string $icon = null,
         array $roles = []
     ): self {
-        return new self($name, $id, $displayName, $icon, $roles);
+        return new self($name, $id, $displayName, $roles);
     }
 
     public function getRoles(): array

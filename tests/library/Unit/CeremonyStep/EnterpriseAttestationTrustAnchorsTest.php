@@ -312,7 +312,7 @@ final class EnterpriseAttestationTrustAnchorsTest extends TestCase
             ),
             $response,
             PublicKeyCredentialCreationOptions::create(
-                PublicKeyCredentialRpEntity::create('Example', 'example.com'),
+                PublicKeyCredentialRpEntity::create('example.com'),
                 PublicKeyCredentialUserEntity::create('alice', 'alice-handle', 'Alice'),
                 'challenge-bytes',
                 attestation: $attestation,

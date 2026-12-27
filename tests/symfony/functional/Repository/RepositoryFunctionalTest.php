@@ -13,7 +13,6 @@ use Symfony\Component\Uid\Uuid;
 use Webauthn\AttestationStatement\AttestationStatement;
 use Webauthn\CredentialRecord;
 use Webauthn\PublicKeyCredentialDescriptor;
-use Webauthn\PublicKeyCredentialSource;
 use Webauthn\PublicKeyCredentialUserEntity;
 use Webauthn\Tests\Bundle\Functional\CredentialRecordRepository;
 use Webauthn\Tests\Bundle\Functional\PublicKeyCredentialSourceRepository;
@@ -31,63 +30,6 @@ final class RepositoryFunctionalTest extends KernelTestCase
     protected function setUp(): void
     {
         $this->cache = new ArrayAdapter();
-    }
-
-    #[Test]
-    public function publicKeyCredentialSourceRepositoryCanSaveAndRetrievePublicKeyCredentialSource(): void
-    {
-        // Given
-        $repository = new PublicKeyCredentialSourceRepository($this->cache);
-
-        $publicKeyCredentialSource = new PublicKeyCredentialSource(
-            base64_decode('test123', true),
-            PublicKeyCredentialDescriptor::CREDENTIAL_TYPE_PUBLIC_KEY,
-            [],
-            AttestationStatement::TYPE_NONE,
-            EmptyTrustPath::create(),
-            Uuid::fromBinary(base64_decode('AAAAAAAAAAAAAAAAAAAAAA==', true)),
-            base64_decode('testkey', true),
-            'test-user',
-            100
-        );
-
-        // When
-        $repository->saveCredentialSource($publicKeyCredentialSource);
-        $retrieved = $repository->findOneByCredentialId(base64_decode('test123', true));
-
-        // Then - PublicKeyCredentialSource extends CredentialRecord, so it's both
-        static::assertInstanceOf(CredentialRecord::class, $retrieved);
-        static::assertInstanceOf(PublicKeyCredentialSource::class, $retrieved);
-        static::assertSame('test-user', $retrieved->userHandle);
-        static::assertSame(100, $retrieved->counter);
-    }
-
-    #[Test]
-    public function publicKeyCredentialSourceRepositoryCanSaveAndRetrievePublicKeyCredentialSourceWrapper(): void
-    {
-        // Legacy CanSaveCredentialSource repositories only accept PublicKeyCredentialSource,
-        // not arbitrary CredentialRecord — that is the BC contract restored for issue #832.
-        $repository = new PublicKeyCredentialSourceRepository($this->cache);
-
-        $publicKeyCredentialSource = new PublicKeyCredentialSource(
-            base64_decode('test456', true),
-            PublicKeyCredentialDescriptor::CREDENTIAL_TYPE_PUBLIC_KEY,
-            [],
-            AttestationStatement::TYPE_NONE,
-            EmptyTrustPath::create(),
-            Uuid::fromBinary(base64_decode('AAAAAAAAAAAAAAAAAAAAAA==', true)),
-            base64_decode('testkey2', true),
-            'test-user-2',
-            200
-        );
-
-        $repository->saveCredentialSource($publicKeyCredentialSource);
-        $retrieved = $repository->findOneByCredentialId(base64_decode('test456', true));
-
-        static::assertInstanceOf(CredentialRecord::class, $retrieved);
-        static::assertInstanceOf(PublicKeyCredentialSource::class, $retrieved);
-        static::assertSame('test-user-2', $retrieved->userHandle);
-        static::assertSame(200, $retrieved->counter);
     }
 
     #[Test]
@@ -119,39 +61,8 @@ final class RepositoryFunctionalTest extends KernelTestCase
     }
 
     #[Test]
-    public function credentialRecordRepositoryCanSaveAndRetrievePublicKeyCredentialSource(): void
+    public function repositoryRetrievesEveryCredentialOfTheSameUser(): void
     {
-        // Given
-        $repository = new CredentialRecordRepository($this->cache);
-
-        $publicKeyCredentialSource = new PublicKeyCredentialSource(
-            base64_decode('pkcs999', true),
-            PublicKeyCredentialDescriptor::CREDENTIAL_TYPE_PUBLIC_KEY,
-            [],
-            AttestationStatement::TYPE_NONE,
-            EmptyTrustPath::create(),
-            Uuid::fromBinary(base64_decode('AAAAAAAAAAAAAAAAAAAAAA==', true)),
-            base64_decode('testkey4', true),
-            'test-user-4',
-            400
-        );
-
-        // When
-        $repository->saveCredentialRecord($publicKeyCredentialSource);
-        $retrieved = $repository->findOneByCredentialId(base64_decode('pkcs999', true));
-
-        // Then - PublicKeyCredentialSource extends CredentialRecord, so it's both
-        static::assertInstanceOf(CredentialRecord::class, $retrieved);
-        static::assertInstanceOf(PublicKeyCredentialSource::class, $retrieved);
-        static::assertSame('test-user-4', $retrieved->userHandle);
-        static::assertSame(400, $retrieved->counter);
-    }
-
-    #[Test]
-    public function repositoryCanStoreBothTypesAndRetrieveThemForSameUser(): void
-    {
-        // Mixed types are only meaningful on a CanSaveCredentialRecord-style repository:
-        // a legacy CanSaveCredentialSource repository contractually only accepts PublicKeyCredentialSource.
         $repository = new CredentialRecordRepository($this->cache);
 
         $userId = 'multi-user';
@@ -168,7 +79,7 @@ final class RepositoryFunctionalTest extends KernelTestCase
             100
         );
 
-        $publicKeyCredentialSource = new PublicKeyCredentialSource(
+        $otherCredentialRecord = CredentialRecord::create(
             'multi2',
             PublicKeyCredentialDescriptor::CREDENTIAL_TYPE_PUBLIC_KEY,
             [],
@@ -181,29 +92,29 @@ final class RepositoryFunctionalTest extends KernelTestCase
         );
 
         $repository->saveCredentialRecord($credentialRecord);
-        $repository->saveCredentialRecord($publicKeyCredentialSource);
+        $repository->saveCredentialRecord($otherCredentialRecord);
 
         $userEntity = PublicKeyCredentialUserEntity::create($userId, $userId, 'Multi User');
         $allCredentials = $repository->findAllForUserEntity($userEntity);
 
-        // Then - should retrieve both types (all are CredentialRecord, some may also be PublicKeyCredentialSource)
+        // Then
         static::assertGreaterThanOrEqual(2, count($allCredentials));
 
         $hasCredentialRecord = false;
-        $hasPublicKeyCredentialSource = false;
+        $hasOtherCredentialRecord = false;
 
         foreach ($allCredentials as $credential) {
             static::assertInstanceOf(CredentialRecord::class, $credential);
             if ($credential->publicKeyCredentialId === 'multi1') {
                 $hasCredentialRecord = true;
             }
-            if ($credential instanceof PublicKeyCredentialSource && $credential->publicKeyCredentialId === 'multi2') {
-                $hasPublicKeyCredentialSource = true;
+            if ($credential->publicKeyCredentialId === 'multi2') {
+                $hasOtherCredentialRecord = true;
             }
         }
 
-        static::assertTrue($hasCredentialRecord, 'Should have CredentialRecord in results');
-        static::assertTrue($hasPublicKeyCredentialSource, 'Should have PublicKeyCredentialSource in results');
+        static::assertTrue($hasCredentialRecord, 'Should have the first credential record in results');
+        static::assertTrue($hasOtherCredentialRecord, 'Should have the second credential record in results');
     }
 
     #[Test]

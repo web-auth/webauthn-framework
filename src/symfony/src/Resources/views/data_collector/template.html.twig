@@ -9,18 +9,10 @@
 
     {% set text %}
         <div class="sf-toolbar-info-piece">
-            <b>Public Key Credential Attestation Options</b>
-            <span class="sf-toolbar-status">{{ collector.getData().publicKeyCredentialCreationOptions|length }}</span>
-        </div>
-        <div class="sf-toolbar-info-piece">
             <b>Authenticator Attestation (success/failure)</b>
             <span
                 class="sf-toolbar-status sf-toolbar-status-green">{{ collector.getData().authenticatorAttestationResponseValidationSucceeded|length }}</span>&nbsp;/<span
                 class="sf-toolbar-status sf-toolbar-status-red">{{ collector.getData().authenticatorAttestationResponseValidationFailed|length }}</span>
-        </div>
-        <div class="sf-toolbar-info-piece">
-            <b>Public Key Credential Creation Options</b>
-            <span class="sf-toolbar-status">{{ collector.getData().publicKeyCredentialCreationOptions|length }}</span>
         </div>
         <div class="sf-toolbar-info-piece">
             <b>Authenticator Assertion (success/failure)</b>
