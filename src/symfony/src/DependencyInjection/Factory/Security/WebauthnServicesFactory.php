@@ -37,6 +37,9 @@ class WebauthnServicesFactory
     }
 
     /**
+     * Without `secured_rp_ids`, the ceremony is built without argument and keeps the allowed origins of the bundle
+     * (`allowed_origins`, `allow_subdomains`): an empty list would replace them.
+     *
      * @param string[] $securedRpIds
      */
     public function createAuthenticatorAssertionResponseValidator(
@@ -49,7 +52,7 @@ class WebauthnServicesFactory
         $container
             ->setDefinition($ceremonyStepManagerId, new Definition(CeremonyStepManager::class))
             ->setFactory([new Reference(CeremonyStepManagerFactory::class), 'requestCeremony'])
-            ->setArguments([$securedRpIds])
+            ->setArguments($securedRpIds === [] ? [] : [$securedRpIds])
         ;
 
         $authenticatorAssertionResponseValidatorId = WebauthnFactory::AUTHENTICATOR_ASSERTION_RESPONSE_VALIDATOR_ID_PREFIX . $firewallName;
@@ -66,6 +69,9 @@ class WebauthnServicesFactory
     }
 
     /**
+     * Without `secured_rp_ids`, the ceremony is built without argument and keeps the allowed origins of the bundle
+     * (`allowed_origins`, `allow_subdomains`): an empty list would replace them.
+     *
      * @param string[] $securedRpIds
      */
     public function createAuthenticatorAttestationResponseValidator(
@@ -78,7 +84,7 @@ class WebauthnServicesFactory
         $container
             ->setDefinition($ceremonyStepManagerId, new Definition(CeremonyStepManager::class))
             ->setFactory([new Reference(CeremonyStepManagerFactory::class), 'creationCeremony'])
-            ->setArguments([$securedRpIds])
+            ->setArguments($securedRpIds === [] ? [] : [$securedRpIds])
         ;
 
         $authenticatorAttestationResponseValidatorId = WebauthnFactory::AUTHENTICATOR_ATTESTATION_RESPONSE_VALIDATOR_ID_PREFIX . $firewallName;
