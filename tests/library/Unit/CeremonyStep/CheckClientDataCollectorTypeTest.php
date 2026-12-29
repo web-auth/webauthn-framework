@@ -101,7 +101,7 @@ final class CheckClientDataCollectorTypeTest extends AbstractTestCase
     private static function creationOptions(): PublicKeyCredentialCreationOptions
     {
         return PublicKeyCredentialCreationOptions::create(
-            PublicKeyCredentialRpEntity::create('Test RP'),
+            PublicKeyCredentialRpEntity::create(),
             PublicKeyCredentialUserEntity::create('alice', 'uid', 'Alice'),
             'challenge-bytes'
         );

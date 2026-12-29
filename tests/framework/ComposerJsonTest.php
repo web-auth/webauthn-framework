@@ -76,10 +76,14 @@ final class ComposerJsonTest extends TestCase
         }
     }
 
+    /**
+     * A directory of src is a Composer sub-package when it holds a composer.json. Since 6.0.0, src/stimulus only holds
+     * the sources of the npm package @web-auth/webauthn-stimulus, in its assets directory.
+     */
     private function listSubPackages(): Traversable
     {
         foreach (new DirectoryIterator(self::SRC_DIR) as $dirInfo) {
-            if ($dirInfo->isDir() && ! $dirInfo->isDot()) {
+            if ($dirInfo->isDir() && ! $dirInfo->isDot() && is_file($dirInfo->getPathname() . '/composer.json')) {
                 yield $dirInfo->getFilename();
             }
         }

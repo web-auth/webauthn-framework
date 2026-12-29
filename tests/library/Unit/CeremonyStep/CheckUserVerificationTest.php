@@ -129,7 +129,7 @@ final class CheckUserVerificationTest extends AbstractTestCase
     private function creationOptions(?string $mediation): PublicKeyCredentialCreationOptions
     {
         return PublicKeyCredentialCreationOptions::create(
-            PublicKeyCredentialRpEntity::create('Test RP'),
+            PublicKeyCredentialRpEntity::create(),
             PublicKeyCredentialUserEntity::create('alice', 'uid', 'Alice'),
             'challenge-bytes',
             authenticatorSelection: AuthenticatorSelectionCriteria::create(

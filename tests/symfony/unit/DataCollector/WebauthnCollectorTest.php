@@ -10,8 +10,6 @@ use PHPUnit\Framework\TestCase;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\Serializer\SerializerInterface;
 use Webauthn\Bundle\DataCollector\WebauthnCollector;
-use Webauthn\Bundle\Event\PublicKeyCredentialCreationOptionsCreatedEvent;
-use Webauthn\Bundle\Event\PublicKeyCredentialRequestOptionsCreatedEvent;
 use Webauthn\Event\AuthenticatorAssertionResponseValidationFailedEvent;
 use Webauthn\Event\AuthenticatorAssertionResponseValidationSucceededEvent;
 use Webauthn\Event\AuthenticatorAttestationResponseValidationFailedEvent;
@@ -42,14 +40,6 @@ final class WebauthnCollectorTest extends TestCase
      */
     public static function subscriptions(): iterable
     {
-        yield 'creation options' => [
-            PublicKeyCredentialCreationOptionsCreatedEvent::class,
-            'addPublicKeyCredentialCreationOptions',
-        ];
-        yield 'request options' => [
-            PublicKeyCredentialRequestOptionsCreatedEvent::class,
-            'addPublicKeyCredentialRequestOptions',
-        ];
         yield 'attestation succeeded' => [
             AuthenticatorAttestationResponseValidationSucceededEvent::class,
             'addAuthenticatorAttestationResponseValidationSucceeded',

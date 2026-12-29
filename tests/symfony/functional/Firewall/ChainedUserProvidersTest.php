@@ -26,28 +26,13 @@ use Webauthn\Tests\Bundle\Functional\WebauthnTestCase;
  * The user provider of the "main" firewall is a chain that asks the "staff" in-memory provider first. It knows the
  * "operator" account, which has no user entity, and compares usernames without their case. A registration signs in the
  * user its provider returns for the new username: a username the provider already knows is taken, even when the user
- * entity repository reports it free, or the visitor would be signed in as the existing account.
+ * entity repository reports it free, or the visitor would be signed in as the existing account. The registration options
+ * come from the options helpers of the test application.
  *
  * @internal
  */
 final class ChainedUserProvidersTest extends WebauthnTestCase
 {
-    #[Test]
-    #[TestWith(['operator'])]
-    #[TestWith(['Operator'])]
-    public function theFirewallRefusesAUsernameItsUserProviderAlreadyKnows(string $username): void
-    {
-        $client = $this->createClientWithoutUserEntity($username);
-        $passkey = new SoftwarePasskey();
-
-        $options = $this->post($client, '/api/register/options', $this->body($username));
-        $result = $this->post($client, '/api/register', $passkey->attestation($options['challenge']));
-
-        static::assertResponseStatusCodeSame(Response::HTTP_UNAUTHORIZED);
-        static::assertSame('The username already exists', $result['errorMessage']);
-        $this->assertNothingIsRegistered($client, $username, $passkey);
-    }
-
     #[Test]
     #[TestWith(['operator'])]
     #[TestWith(['Operator'])]
@@ -61,21 +46,6 @@ final class ChainedUserProvidersTest extends WebauthnTestCase
 
         static::assertResponseRedirects('/login');
         $this->assertNothingIsRegistered($client, $username, $passkey);
-    }
-
-    #[Test]
-    public function theFirewallRegistersAUsernameItsUserProviderDoesNotKnow(): void
-    {
-        $username = 'visitor-' . bin2hex(random_bytes(4));
-        $client = $this->createClientWithoutUserEntity($username);
-        $passkey = new SoftwarePasskey();
-
-        $options = $this->post($client, '/api/register/options', $this->body($username));
-        $result = $this->post($client, '/api/register', $passkey->attestation($options['challenge']));
-
-        static::assertResponseIsSuccessful();
-        static::assertSame('ok', $result['status']);
-        $this->assertTheVisitorIsSignedInAsTheNewUser($client, $username, $passkey);
     }
 
     #[Test]

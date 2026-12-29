@@ -83,8 +83,8 @@ final class WebauthnOptionsResponseTest extends TestCase
     }
 
     /**
-     * The Relying Party name has been deprecated since 5.3.0, and the serialized options write the RP ID in its place.
-     * A helper used without withRpName() must not set that name itself, or every registration raises the notice.
+     * The Relying Party entity carries no name since 6.0.0, and the serialized options write the RP ID in its place.
+     * Building the options raises no deprecation, and the serialized `rp` keeps its `name` member.
      */
     #[Test]
     public function forCreationWithoutAnRpNameTriggersNoDeprecation(): void
@@ -113,31 +113,6 @@ final class WebauthnOptionsResponseTest extends TestCase
         static::assertSame([
             'id' => 'example.com',
             'name' => 'example.com',
-        ], $payload['rp']);
-    }
-
-    #[Test]
-    public function forCreationKeepsTheRpNameSetWithWithRpName(): void
-    {
-        // Given
-        $userEntity = PublicKeyCredentialUserEntity::create('alice', 'user-handle', 'Alice');
-        $builder = $this->helper()
-            ->forCreation('example.com', $userEntity)
-            ->withRpName('Example');
-
-        // When
-        set_error_handler(static fn (): bool => true, E_USER_DEPRECATED);
-        try {
-            $response = $builder->build($this->jsonRequest());
-        } finally {
-            restore_error_handler();
-        }
-
-        // Then
-        $payload = json_decode($response->getContent() ?: '', true, flags: JSON_THROW_ON_ERROR);
-        static::assertSame([
-            'id' => 'example.com',
-            'name' => 'Example',
         ], $payload['rp']);
     }
 

@@ -43,8 +43,7 @@ final class CurrentUserEntityGuesserTest extends TestCase
             new StaffUser('admin', ['ROLE_USER', 'ROLE_ADMIN'], 'hash'),
             [
                 'main' => self::userProvider([new StaffUser('admin', ['ROLE_ADMIN', 'ROLE_USER'], 'hash')]),
-            ],
-            []
+            ]
         );
 
         static::assertSame('foo', $guesser->findUserEntity(new Request())->id);
@@ -59,7 +58,7 @@ final class CurrentUserEntityGuesserTest extends TestCase
     {
         $guesser = $this->guesser($user, [
             'main' => self::userProvider($accounts),
-        ], []);
+        ]);
 
         $this->expectException(MissingUserEntityException::class);
         $this->expectExceptionMessage('Unable to find the user entity');
@@ -117,7 +116,7 @@ final class CurrentUserEntityGuesserTest extends TestCase
     {
         $guesser = $this->guesser($user, [
             'main' => self::userProvider($accounts),
-        ], []);
+        ]);
 
         static::assertSame('foo', $guesser->findUserEntity(new Request())->id);
     }
@@ -153,8 +152,7 @@ final class CurrentUserEntityGuesserTest extends TestCase
             new InMemoryUser('admin', 'staff password', ['ROLE_ADMIN']),
             [
                 'main' => self::userProvider([new InMemoryUser('admin', 'staff password', ['ROLE_ADMIN'])]),
-            ],
-            []
+            ]
         );
 
         static::assertSame('foo', $guesser->findUserEntity(new Request())->id);
@@ -177,13 +175,13 @@ final class CurrentUserEntityGuesserTest extends TestCase
             ->willReturnCallback(static fn (UserInterface $other): bool => $other instanceof StaffUser);
         $guesser = $this->guesser($user, [
             'main' => self::userProvider([$account]),
-        ], []);
+        ]);
 
         static::assertSame('foo', $guesser->findUserEntity(new Request())->id);
     }
 
     #[Test]
-    public function aRequestOutsideAnyFirewallOnlyAsksThePasskeyUserProviders(): void
+    public function aRequestOutsideAnyFirewallAsksNoUserProvider(): void
     {
         $member = new MemberUser('admin', ['ROLE_USER']);
         $security = static::createStub(Security::class);
@@ -197,8 +195,7 @@ final class CurrentUserEntityGuesserTest extends TestCase
                 'main' => static fn (): UserProviderInterface => self::userProvider([
                     new StaffUser('admin', ['ROLE_ADMIN'], 'hash'),
                 ]),
-            ]),
-            [self::userProvider([$member])]
+            ])
         );
 
         static::assertSame('foo', $guesser->findUserEntity(new Request())->id);
@@ -217,30 +214,12 @@ final class CurrentUserEntityGuesserTest extends TestCase
     }
 
     #[Test]
-    public function aNamesakeOfTheAccountOfAPasskeyUserProviderIsRefused(): void
-    {
-        $member = new MemberUser('admin', ['ROLE_USER']);
-        $guesser = $this->guesser(
-            $member,
-            [
-                'main' => self::userProvider([$member]),
-            ],
-            [self::userProvider([$member]), self::userProvider([new StaffUser('admin', ['ROLE_ADMIN'], 'hash')])]
-        );
-
-        $this->expectException(MissingUserEntityException::class);
-        $this->expectExceptionMessage('Unable to find the user entity');
-
-        $guesser->findUserEntity(new Request());
-    }
-
-    #[Test]
     public function aUserProviderThatDoesNotKnowTheNameIsIgnored(): void
     {
         $member = new MemberUser('admin', ['ROLE_USER']);
         $guesser = $this->guesser($member, [
             'main' => self::userProvider([]),
-        ], [self::userProvider([]), self::userProvider([$member])]);
+        ]);
 
         static::assertSame('foo', $guesser->findUserEntity(new Request())->id);
     }
@@ -252,8 +231,7 @@ final class CurrentUserEntityGuesserTest extends TestCase
             new MemberUser('admin', ['ROLE_USER']),
             [
                 'other' => self::userProvider([new StaffUser('admin', ['ROLE_ADMIN'], 'hash')]),
-            ],
-            []
+            ]
         );
 
         static::assertSame('foo', $guesser->findUserEntity(new Request())->id);
@@ -270,7 +248,7 @@ final class CurrentUserEntityGuesserTest extends TestCase
             ->willReturn($account);
         $guesser = $this->guesser($account, [
             'main' => $userProvider,
-        ], [$userProvider]);
+        ]);
 
         static::assertSame('foo', $guesser->findUserEntity(new Request())->id);
     }
@@ -305,7 +283,7 @@ final class CurrentUserEntityGuesserTest extends TestCase
             ->method('loadUserByIdentifier');
         $guesser = $this->guesser(new MemberUser('mallory', ['ROLE_USER']), [
             'main' => $userProvider,
-        ], [$userProvider]);
+        ]);
 
         $this->expectException(MissingUserEntityException::class);
         $this->expectExceptionMessage('Unable to find the user entity');
@@ -317,13 +295,9 @@ final class CurrentUserEntityGuesserTest extends TestCase
      * The request is served by the "main" firewall.
      *
      * @param array<string, UserProviderInterface<UserInterface>> $firewallUserProviders
-     * @param list<UserProviderInterface<UserInterface>> $passkeyUserProviders
      */
-    private function guesser(
-        UserInterface $signedInUser,
-        array $firewallUserProviders,
-        array $passkeyUserProviders
-    ): CurrentUserEntityGuesser {
+    private function guesser(UserInterface $signedInUser, array $firewallUserProviders): CurrentUserEntityGuesser
+    {
         $security = static::createStub(Security::class);
         $security->method('getFirewallConfig')
             ->willReturn(new FirewallConfig('main', 'security.user_checker'));
@@ -336,8 +310,7 @@ final class CurrentUserEntityGuesserTest extends TestCase
             self::tokenStorage($signedInUser),
             self::repository(),
             $security,
-            new ServiceLocator($factories),
-            $passkeyUserProviders
+            new ServiceLocator($factories)
         );
     }
 

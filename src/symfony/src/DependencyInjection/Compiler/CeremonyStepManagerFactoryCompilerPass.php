@@ -41,8 +41,6 @@ final class CeremonyStepManagerFactoryCompilerPass implements CompilerPassInterf
         $this->setEnterpriseAttestationTrustAnchors($container, $definition);
         $this->setAlgorithmManager($container, $definition);
         $this->enableTopOriginValidator($container, $definition);
-        $this->setSecuredRelyingPartyId($container, $definition);
-        $this->setAllowedOrigins($container, $definition);
         $this->registerRelatedOriginsEndpoint($container);
     }
 
@@ -147,41 +145,8 @@ final class CeremonyStepManagerFactoryCompilerPass implements CompilerPassInterf
     }
 
     /**
-     * @deprecated Will be removed in 6.0.0
-     */
-    private function setSecuredRelyingPartyId(ContainerBuilder $container, Definition $definition): void
-    {
-        if (! $container->hasParameter('webauthn.secured_relying_party_ids')) {
-            return;
-        }
-
-        $definition->addMethodCall('setSecuredRelyingPartyId', [
-            $container->getParameter('webauthn.secured_relying_party_ids'),
-        ]);
-    }
-
-    private function setAllowedOrigins(ContainerBuilder $container, Definition $definition): void
-    {
-        if (! $container->hasParameter('webauthn.allowed_origins') || $container->getParameter(
-            'webauthn.allow_subdomains'
-        ) === null) {
-            return;
-        }
-        $allowedOrigins = $container->getParameter('webauthn.allowed_origins');
-        if (! is_array($allowedOrigins) || count($allowedOrigins) === 0) {
-            return;
-        }
-
-        $definition->addMethodCall('setAllowedOrigins', [
-            $container->getParameter('webauthn.allowed_origins'),
-            $container->getParameter('webauthn.allow_subdomains'),
-        ]);
-    }
-
-    /**
      * The "/.well-known/webauthn" endpoint publishes "webauthn.related_origins.origins", independent from the origins
-     * the verifiers accept. When that list is empty, it publishes the deprecated "webauthn.allowed_origins", as it did
-     * before the list existed. Without any origin to publish, the endpoint is not served.
+     * the verifiers accept. Without any origin to publish, the endpoint is not served.
      */
     private function registerRelatedOriginsEndpoint(ContainerBuilder $container): void
     {
@@ -211,14 +176,8 @@ final class CeremonyStepManagerFactoryCompilerPass implements CompilerPassInterf
         $relatedOrigins = $container->hasParameter('webauthn.related_origins.origins')
             ? $container->getParameter('webauthn.related_origins.origins')
             : [];
-        if (is_array($relatedOrigins) && count($relatedOrigins) !== 0) {
-            return $relatedOrigins;
-        }
-        $allowedOrigins = $container->hasParameter('webauthn.allowed_origins')
-            ? $container->getParameter('webauthn.allowed_origins')
-            : [];
 
-        return is_array($allowedOrigins) ? $allowedOrigins : [];
+        return is_array($relatedOrigins) ? $relatedOrigins : [];
     }
 
     /**

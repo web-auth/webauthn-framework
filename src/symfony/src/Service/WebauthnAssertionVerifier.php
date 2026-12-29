@@ -31,8 +31,7 @@ use Webauthn\PublicKeyCredentialUserEntity;
  * The credential record matching the response's `rawId` is fetched from the
  * autowired {@see CredentialRecordRepositoryInterface} and updated in place by
  * the underlying validator (counter, backup state, `uvInitialized`). Persistence
- * of these updates is left to the repository implementation, mirroring the
- * legacy {@see \Webauthn\Bundle\Controller\AssertionResponseController}: Doctrine
+ * of these updates is left to the repository implementation: Doctrine
  * repositories flush automatically through the unit of work.
  *
  * Per-verifier overrides supported through fluent setters (build a fresh

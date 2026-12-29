@@ -86,8 +86,6 @@ final class AttestationTest extends AbstractTestCase
         static::assertFalse($authenticatorData->isBackupEligible());
         static::assertFalse($authenticatorData->isBackedUp());
         static::assertTrue($authenticatorData->hasAttestedCredentialData());
-        static::assertSame(0, $authenticatorData->getReservedForFutureUse1());
-        static::assertSame(0, $authenticatorData->getReservedForFutureUse2());
         static::assertSame(149, $authenticatorData->signCount);
         static::assertInstanceOf(AttestedCredentialData::class, $authenticatorData->attestedCredentialData);
         static::assertFalse($authenticatorData->hasExtensions());

@@ -10,10 +10,10 @@ A monorepo of three packages, each mirrored to a read-only repository:
 - `src/webauthn` (`web-auth/webauthn-lib`): the server side of the W3C Web Authentication specification, Level 3.
   It builds the options sent to the browser and verifies the registration (attestation) and authentication
   (assertion) responses the browser sends back. It has no framework dependency.
-- `src/symfony` (`web-auth/webauthn-symfony-bundle`): the Symfony integration. JSON endpoints for both ceremonies,
-  security authenticators for the firewall, storage of the options between the two steps of a ceremony, Doctrine
+- `src/symfony` (`web-auth/webauthn-symfony-bundle`): the Symfony integration. Options and verification helpers for
+  both ceremonies, a passport for the authenticators of the RP, the options storage between the two steps, Doctrine
   types for the credential records.
-- `src/stimulus` (`web-auth/webauthn-stimulus`): Stimulus controllers that run the ceremonies in the browser with
+- `src/stimulus/assets` (`@web-auth/webauthn-stimulus` on npm): Stimulus controllers that run the ceremonies in the browser with
   `@simplewebauthn/browser` and post the results to the bundle endpoints.
 
 The relying party (RP) is the application that uses the framework. Its users sign in with passkeys or security keys.
@@ -23,10 +23,9 @@ The relying party (RP) is the application that uses the framework. Its users sig
 The attacker is anyone who can send HTTP requests to the RP, including a user who controls their own browser or
 authenticator and crafts what they return. Everything the browser sends is untrusted:
 
-- The options requests (`/login/options` and `/register/options` on the firewall by default, or the paths of the
-  `controllers` section): the username, the display name, and the fields the client may override. Which fields can
-  be overridden, and with which values, is decided by `ClientOverridePolicy` (`src/symfony/src/Policy`) or by the
-  deprecated `client_override_policy` section of the configuration.
+- The options requests (the endpoints the RP builds with the options helpers): the username, the display name, and
+  the fields the client may override. Which fields can be overridden, and with which values, is decided by
+  `ClientOverridePolicy` (`src/symfony/src/Policy`).
 - The `PublicKeyCredential` JSON posted to the result endpoints: `clientDataJSON`, `attestationObject`,
   `authenticatorData`, `signature`, `userHandle`, `rawId`, `transports` and `clientExtensionResults`. It is
   deserialized by `src/webauthn/src/Denormalizer`, then parsed as JSON (client data), as CBOR (attestation object,
@@ -39,8 +38,8 @@ authenticator and crafts what they return. Everything the browser sends is untru
 
 What is trusted:
 
-- The configuration of the bundle and of the library: RP ID, allowed origins, algorithms, profiles, override policy,
-  firewall. An insecure default is a vulnerability. An insecure value that the RP has to set explicitly, and that the
+- The configuration of the bundle and of the library: RP ID, allowed origins, algorithms, override policy. An
+  insecure default is a vulnerability. An insecure value that the RP has to set explicitly, and that the
   documentation flags, is not.
 - The options kept on the server side between the two steps of a ceremony (`src/symfony/src/Security/Storage`). They
   are looked up by the challenge and can be used once. The client never supplies the options its response is
@@ -56,8 +55,9 @@ What is trusted:
 - No one can register a credential on another user's account, and a response cannot be replayed or used for another
   ceremony.
 - The origin of the client data is one of the allowed origins (scheme, host and port, or an exact non-URL origin
-  such as an Android application), or one of their subdomains when `allow_subdomains` is set. With no allowed origin
-  configured, it is an HTTPS origin whose host is the RP ID, or one of its subdomains when `allow_subdomains` is set.
+  such as an Android application), or one of their subdomains when the subdomains are allowed. With no allowed origin
+  given, it is an HTTPS origin whose host is the host of the request, whatever its port, and is the RP ID or one of its
+  subdomains.
   The top origin of a cross-origin ceremony is checked by the configured top origin validator.
 - The RP ID hash matches, and the user presence and user verification flags are enforced as the server requested.
 - When attestation is verified, a certificate chain that does not lead to a trust anchor, or an authenticator that
@@ -75,8 +75,9 @@ What is trusted:
 - The certificate chain validator (`src/webauthn/src/MetadataService/CertificateChain`). It downloads the CRLs named
   by the certificates of a chain that validated against a trust anchor; making the server request a URL taken from a
   certificate that did not is in scope.
-- The Symfony security integration (`src/symfony/src/Security`): both authenticators (`Authentication` and
-  `Http/Authenticator`), the options storage, the user entity guessers and the success and failure handlers.
+- The Symfony security integration (`src/symfony/src/Security`): the abstract authenticator, its passport, badge
+  and badge listener (`Authentication`), the options storage, the user entity guessers and the success and failure
+  handlers.
 - The controllers (`src/symfony/src/Controller`), including the `.well-known` endpoints for related origins and
   passkey endpoints.
 
@@ -96,8 +97,8 @@ does not match the CI:
 - `tests/library/Functional` replays responses recorded from real authenticators through the validators. A
   reproducer for the library goes there or in `tests/library/Unit`.
 - `tests/symfony/functional` boots a Symfony kernel (`AppKernel`, configuration in `tests/symfony/config`) and
-  drives the firewall and the controllers over HTTP with the test client; `Firewall/SecuredAreaTest.php` and
-  `Firewall/RegistrationAreaTest.php` show both ceremonies end to end. A reproducer for the bundle goes there.
+  drives the authenticator of the test application and the controllers over HTTP with the test client;
+  `Firewall/SecuredAreaTest.php` shows both ceremonies end to end. A reproducer for the bundle goes there.
 - `tests/library/certificates` and `tests/metadataStatements` hold certificates and metadata statements.
 
 ## How we rate severity

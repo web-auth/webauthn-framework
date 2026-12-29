@@ -596,7 +596,7 @@ final class CheckMetadataStatementTest extends TestCase
             ),
         );
         $options = PublicKeyCredentialCreationOptions::create(
-            PublicKeyCredentialRpEntity::create('', 'example.com'),
+            PublicKeyCredentialRpEntity::create('example.com'),
             PublicKeyCredentialUserEntity::create('alice', 'user-handle', 'Alice'),
             'challenge-bytes',
             [],

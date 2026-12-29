@@ -10,7 +10,6 @@ use Psr\EventDispatcher\EventDispatcherInterface;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
 use function sprintf;
-use function trigger_deprecation;
 use Webauthn\AttestationStatement\AttestationStatement;
 use Webauthn\AuthenticatorAssertionResponse;
 use Webauthn\AuthenticatorAttestationResponse;
@@ -29,7 +28,6 @@ use Webauthn\MetadataService\Statement\StatusReport;
 use Webauthn\MetadataService\StatusReportRepository;
 use Webauthn\PublicKeyCredentialCreationOptions;
 use Webauthn\PublicKeyCredentialRequestOptions;
-use Webauthn\PublicKeyCredentialSource;
 use Webauthn\TrustPath\CertificateTrustPath;
 
 final class CheckMetadataStatement implements CeremonyStep, CanLogData, CanDispatchEvents
@@ -114,14 +112,6 @@ final class CheckMetadataStatement implements CeremonyStep, CanLogData, CanDispa
         ?string $userHandle,
         string $host
     ): void {
-        if ($credentialRecord instanceof PublicKeyCredentialSource) {
-            trigger_deprecation(
-                'web-auth/webauthn-lib',
-                '5.3',
-                'Passing a PublicKeyCredentialSource to "%s::process()" is deprecated, pass a CredentialRecord instead.',
-                self::class
-            );
-        }
         if (
             ! $publicKeyCredentialOptions instanceof PublicKeyCredentialCreationOptions
             || ! $authenticatorResponse instanceof AuthenticatorAttestationResponse

@@ -146,7 +146,7 @@ final class WebauthnBadgeListenerRegistrationTest extends TestCase
     {
         $userEntity = PublicKeyCredentialUserEntity::create(self::USERNAME, 'user-handle', 'Operator');
         $options = PublicKeyCredentialCreationOptions::create(
-            PublicKeyCredentialRpEntity::create('Relying Party', 'localhost'),
+            PublicKeyCredentialRpEntity::create('localhost'),
             $userEntity,
             'challenge'
         );
