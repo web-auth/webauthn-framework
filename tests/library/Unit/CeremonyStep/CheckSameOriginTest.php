@@ -19,7 +19,8 @@ use Webauthn\Tests\AbstractTestCase;
 use Webauthn\TrustPath\EmptyTrustPath;
 
 /**
- * Without allowed origins, 6.0.0 only accepts an HTTPS origin whose host is the host of the request. The port is not
+ * Without allowed origins, 6.0.0 only accepts an HTTPS origin whose host is the host of the request and belongs to the
+ * Relying Party ID. The port is not
  * compared: the verifiers receive the host of the request without its port.
  *
  * @see https://github.com/web-auth/webauthn-framework/issues/1021
@@ -54,6 +55,7 @@ final class CheckSameOriginTest extends AbstractTestCase
         yield 'same host' => ['https://webauthn.spomky-labs.com', 'webauthn.spomky-labs.com'];
         yield 'same host, other case' => ['https://WebAuthn.Spomky-Labs.com', 'webauthn.spomky-labs.com'];
         yield 'same host, request host in another case' => ['https://webauthn.spomky-labs.com', 'WebAuthn.Spomky-Labs.com'];
+        yield 'host equal to the RP ID' => ['https://spomky-labs.com', 'spomky-labs.com'];
         yield 'same host, explicit port' => ['https://webauthn.spomky-labs.com:8443', 'webauthn.spomky-labs.com'];
     }
 
@@ -73,6 +75,32 @@ final class CheckSameOriginTest extends AbstractTestCase
             null,
             $host
         );
+    }
+
+    #[Test]
+    #[DataProvider('relyingPartyIdsOfTheRequest')]
+    public function theRelyingPartyIdIsComparedWhateverItsCaseAndDefaultsToTheHostOfTheRequest(?string $rpId): void
+    {
+        $credential = $this->credentialFrom('https://webauthn.spomky-labs.com');
+
+        (new CheckSameOrigin())->process(
+            self::credentialRecord(),
+            $credential->response,
+            $this->optionsFor($rpId),
+            null,
+            'webauthn.spomky-labs.com'
+        );
+
+        $this->addToAssertionCount(1);
+    }
+
+    /**
+     * @return iterable<string, array{?string}>
+     */
+    public static function relyingPartyIdsOfTheRequest(): iterable
+    {
+        yield 'RP ID in another case' => ['Spomky-Labs.com'];
+        yield 'no RP ID' => [null];
     }
 
     /**
@@ -99,6 +127,16 @@ final class CheckSameOriginTest extends AbstractTestCase
             'http://webauthn.spomky-labs.com',
             'webauthn.spomky-labs.com',
             'Invalid scheme. HTTPS required.',
+        ];
+        yield 'host of the request outside the RP ID' => [
+            'https://partner.example.net',
+            'partner.example.net',
+            'Invalid origin. Without allowed origins, the host of the origin must be the Relying Party ID ("spomky-labs.com") or one of its subdomains.',
+        ];
+        yield 'host of the request ending with the RP ID but not one of its subdomains' => [
+            'https://evil-spomky-labs.com',
+            'evil-spomky-labs.com',
+            'Invalid origin. Without allowed origins, the host of the origin must be the Relying Party ID ("spomky-labs.com") or one of its subdomains.',
         ];
         yield 'facet of a native application' => [
             'android:apk-key-hash:pNiP5iKyQ8JwgGOaKA1zGPLAPI9IqzUyUH5FcY3CmGs',
@@ -128,7 +166,7 @@ final class CheckSameOriginTest extends AbstractTestCase
             ->deserialize($json, PublicKeyCredential::class, 'json');
     }
 
-    private function optionsFor(string $rpId): PublicKeyCredentialRequestOptions
+    private function optionsFor(?string $rpId): PublicKeyCredentialRequestOptions
     {
         return PublicKeyCredentialRequestOptions::create(
             Base64UrlSafe::decodeNoPadding('8hPZ5agbQx6bCw_X9c75JyE3DP1PAvW1wv3WknpqBhc'),
