@@ -55,8 +55,8 @@ What is trusted:
 - No one can register a credential on another user's account, and a response cannot be replayed or used for another
   ceremony.
 - The origin of the client data is one of the allowed origins (scheme, host and port, or an exact non-URL origin
-  such as an Android application), or one of their subdomains when `allow_subdomains` is set. With no allowed origin
-  configured, it is an HTTPS origin whose host is the RP ID, or one of its subdomains when `allow_subdomains` is set.
+  such as an Android application), or one of their subdomains when the subdomains are allowed. With no allowed origin
+  given, it is an HTTPS origin whose host is the host of the request, whatever its port; subdomains are refused.
   The top origin of a cross-origin ceremony is checked by the configured top origin validator.
 - The RP ID hash matches, and the user presence and user verification flags are enforced as the server requested.
 - When attestation is verified, a certificate chain that does not lead to a trust anchor, or an authenticator that
@@ -74,8 +74,9 @@ What is trusted:
 - The certificate chain validator (`src/webauthn/src/MetadataService/CertificateChain`). It downloads the CRLs named
   by the certificates of a chain that validated against a trust anchor; making the server request a URL taken from a
   certificate that did not is in scope.
-- The Symfony security integration (`src/symfony/src/Security`): both authenticators (`Authentication` and
-  `Http/Authenticator`), the options storage, the user entity guessers and the success and failure handlers.
+- The Symfony security integration (`src/symfony/src/Security`): the abstract authenticator, its passport, badge
+  and badge listener (`Authentication`), the options storage, the user entity guessers and the success and failure
+  handlers.
 - The controllers (`src/symfony/src/Controller`), including the `.well-known` endpoints for related origins and
   passkey endpoints.
 
