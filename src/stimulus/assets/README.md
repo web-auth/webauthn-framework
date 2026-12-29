@@ -216,7 +216,7 @@ See [@simplewebauthn/server](https://simplewebauthn.dev/docs/packages/server) fo
 
 ## Symfony Integration
 
-This npm package is the canonical and only maintained source for the Stimulus controllers — install it from your asset pipeline and register the controllers from your JavaScript code. The package ships a `symfony.importmap` configuration so Symfony AssetMapper resolves the canonical sub-paths (`/authentication`, `/registration`, `/signals`) out of the box.
+This npm package is the canonical and only maintained source for the Stimulus controllers — install it from your asset pipeline and register the controllers from your JavaScript code. Import the controllers and the signal helpers by name from the package root: the sub-paths `/authentication`, `/registration` and `/signals` are not import specifiers.
 
 ### With Symfony AssetMapper (recommended)
 
@@ -246,17 +246,17 @@ You can now use the `stimulus_controller()` Twig helper as usual:
 > ⚠️ **Do not declare `@web-auth/webauthn-stimulus` in `assets/controllers.json`.**
 > Symfony UX `StimulusBundle` resolves every `controllers.json` entry against an installed Composer package, so adding the npm package there throws
 > `Could not find package "web-auth/webauthn-stimulus" referred to from controllers.json.`
-> as soon as the deprecated Composer wrapper is removed (the very thing we want). Always register from JavaScript as shown above.
+> because the Composer wrapper is removed in 6.0.0. Always register from JavaScript as shown above.
 
 ### With Webpack Encore / Vite / any other bundler
 
 Install the package and register the controllers yourself — see [Usage with Module Bundlers](#usage-with-module-bundlers) above. The same `app.register(...)` snippet applies; your bundler will resolve the package via its own module graph.
 
-### Deprecated: the `web-auth/webauthn-stimulus` Composer package
+### Removed in 6.0.0: the `web-auth/webauthn-stimulus` Composer package
 
-> **Deprecated since 5.3.x — removed in 6.0.0.** The PHP wrapper `web-auth/webauthn-stimulus` is no longer needed: this npm package is the canonical and only maintained source going forward. New projects should not install it; existing projects should migrate to `importmap:require` (or `npm install`) plus the JS-side `app.register(...)` shown above before upgrading to 6.0.0.
+> The PHP wrapper `web-auth/webauthn-stimulus`, deprecated since 5.3.0, is removed in 6.0.0: this npm package is the only maintained source. Existing projects migrate to `importmap:require` (or `npm install`) plus the JS-side `app.register(...)` shown above before upgrading to 6.0.0.
 
-For more context and migration steps, see the [migration guide](https://docs.spomky-labs.com/webauthn/latest/migration/from-v5.x-to-v6.0/).
+For more context and migration steps, see the [migration guide](https://docs.spomky-labs.com/webauthn/latest/migration/from-v5.4-to-v6.0/).
 
 ## Browser Support
 
