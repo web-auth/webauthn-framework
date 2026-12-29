@@ -4,42 +4,53 @@
         "registration-with-bbk": {
             "file": "registration-with-bbk.json",
             "ceremony": "registration",
+            "browserBoundProof": true,
             "registrationPaymentPresent": true,
             "registrationPaymentVerified": true
         },
         "packed-registration": {
             "file": "packed-registration.json",
             "ceremony": "registration",
+            "browserBoundProof": true,
             "registrationPaymentPresent": true,
             "registrationPaymentVerified": true
         },
         "payment-assertion": {
             "file": "payment-assertion.json",
             "ceremony": "payment",
+            "browserBoundProof": true,
             "registrationPaymentPresent": null,
             "registrationPaymentVerified": null
         },
         "chrome-top-level-registration": {
             "file": "browser/chrome-top-level-registration.json",
             "ceremony": "registration",
+            "browserBoundProof": false,
+            "clientPaymentExtensionPresent": false,
             "registrationPaymentPresent": false,
             "registrationPaymentVerified": false
         },
         "chrome-top-level-payment": {
             "file": "browser/chrome-top-level-payment.json",
             "ceremony": "payment",
+            "browserBoundProof": false,
+            "clientPaymentExtensionPresent": false,
             "registrationPaymentPresent": null,
             "registrationPaymentVerified": null
         },
         "chrome-iframe-registration": {
             "file": "browser/chrome-iframe-registration.json",
             "ceremony": "registration",
+            "browserBoundProof": false,
+            "clientPaymentExtensionPresent": false,
             "registrationPaymentPresent": false,
             "registrationPaymentVerified": false
         },
         "chrome-iframe-payment": {
             "file": "browser/chrome-iframe-payment.json",
             "ceremony": "payment",
+            "browserBoundProof": false,
+            "clientPaymentExtensionPresent": false,
             "registrationPaymentPresent": null,
             "registrationPaymentVerified": null
         }

@@ -40,7 +40,7 @@ $builder->withPaths(
         __DIR__ . '/rector.php',
     ]
 );
-// Item's origin, scope and SPC context need declared defaults so that
+// Item's origin, scope, SPC context and proof requirement need declared defaults so that
 // ceremonies serialized before those properties existed still load.
 $itemStorage = [__DIR__ . '/../src/symfony/src/Security/Storage/Item.php'];
 // The Symfony 7.3 set adds the `?Vote $vote = null` argument to VoterInterface::vote(). The voters of the bundle

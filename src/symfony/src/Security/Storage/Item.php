@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Webauthn\Bundle\Security\Storage;
 
+use LogicException;
 use Webauthn\PublicKeyCredentialOptions;
 use Webauthn\PublicKeyCredentialUserEntity;
 use Webauthn\SecurePaymentConfirmation\SpcContext;
@@ -20,7 +21,7 @@ use Webauthn\SecurePaymentConfirmation\SpcContext;
  * of another (user verification, attestation conveyance, allowed credentials). An item stored without scope, for
  * instance by application code, is accepted as before.
  *
- * The optional origin, scope and SPC context are plain properties with defaults, and the class is not `readonly` for
+ * The optional origin, scope, SPC context and proof requirement have declared defaults. The class is not `readonly` for
  * that reason alone: items live in the cache for the duration of a ceremony, so a deployment hands this class payloads
  * serialized before the properties existed. `unserialize()` restores the declared default for a missing plain
  * property, where a promoted one would stay uninitialized and make every read raise an `Error`. The matching Rector
@@ -35,6 +36,8 @@ final class Item
     private ?string $scope = null;
 
     private ?SpcContext $spcContext = null;
+
+    private bool $requireBrowserBoundKey = false;
 
     public function __construct(
         private readonly PublicKeyCredentialOptions $publicKeyCredentialOptions,
@@ -102,6 +105,21 @@ final class Item
     public function getSpcContext(): ?SpcContext
     {
         return $this->spcContext;
+    }
+
+    public function withRequiredBrowserBoundKey(bool $required = true): self
+    {
+        (! $required || $this->spcContext !== null)
+            || throw new LogicException('A browser-bound key requirement needs an SPC item.');
+        $item = clone $this;
+        $item->requireBrowserBoundKey = $required;
+
+        return $item;
+    }
+
+    public function requiresBrowserBoundKey(): bool
+    {
+        return $this->requireBrowserBoundKey;
     }
 
     /**

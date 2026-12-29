@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Webauthn\Tests;
 
+use function array_reverse;
 use CBOR\ByteStringObject;
 use CBOR\MapItem;
 use CBOR\MapObject;
@@ -289,7 +290,7 @@ final class SpcRegistrationFixture
         return $signature;
     }
 
-    public static function coseKey(OpenSSLAsymmetricKey $key, bool $withAlgorithm = true): string
+    public static function coseKey(OpenSSLAsymmetricKey $key, bool $withAlgorithm = true, bool $canonical = true): string
     {
         $details = self::keyDetails($key);
         $items = [
@@ -300,6 +301,9 @@ final class SpcRegistrationFixture
                 UnsignedIntegerObject::create(Key::ALG),
                 NegativeIntegerObject::create(Algorithms::COSE_ALGORITHM_ES256)
             );
+            if (! $canonical) {
+                $items = array_reverse($items);
+            }
         }
         $items[] = MapItem::create(
             NegativeIntegerObject::create(Ec2Key::DATA_CURVE),
