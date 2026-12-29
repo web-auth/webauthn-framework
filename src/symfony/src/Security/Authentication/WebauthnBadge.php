@@ -34,6 +34,10 @@ final class WebauthnBadge extends UserBadge
     private $userLoader;
 
     /**
+     * `$scope` names the scope of the options the badge redeems, the one given to `withScope()` on the options helper.
+     * Options stored under another scope are refused, so that a challenge issued by an endpoint with weaker
+     * requirements cannot be used to sign in. Without scope, the options of every endpoint are accepted.
+     *
      * @param array<string, mixed>|null $attributes
      */
     public function __construct(
@@ -41,8 +45,10 @@ final class WebauthnBadge extends UserBadge
         public readonly string $response,
         ?callable $userLoader = null,
         private readonly ?array $attributes = null,
-        public bool $allowRegistration = false
+        public bool $allowRegistration = false,
+        public readonly ?string $scope = null,
     ) {
+        $scope !== '' || throw new LogicException('The scope must not be empty.');
         parent::__construct($host, $userLoader, $attributes);
         $this->userLoader = $userLoader;
     }

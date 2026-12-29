@@ -20,7 +20,7 @@ use function strlen;
 
 /**
  * A software authenticator holding a P-256 key pair. It answers creation options for the RP ID `localhost` with a new
- * credential and a `none` attestation.
+ * credential and a `none` attestation, for a page on `https://localhost` unless another origin is given.
  *
  * The authenticator data carries the user present, user verified and attested credential data flags (`0x45`), a zero
  * signature counter, a zero AAGUID and the public key as a COSE EC2 key for ES256.
@@ -52,7 +52,7 @@ final readonly class SoftwarePasskey
         $this->y = str_pad($details['ec']['y'], 32, "\0", STR_PAD_LEFT);
     }
 
-    public function attestation(string $challenge): string
+    public function attestation(string $challenge, string $origin = self::ORIGIN): string
     {
         $credentialPublicKey = MapObject::create()
             ->add(UnsignedIntegerObject::create(1), UnsignedIntegerObject::create(2))
@@ -74,7 +74,7 @@ final readonly class SoftwarePasskey
         $clientDataJSON = json_encode([
             'type' => 'webauthn.create',
             'challenge' => $challenge,
-            'origin' => self::ORIGIN,
+            'origin' => $origin,
             'crossOrigin' => false,
         ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
 

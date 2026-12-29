@@ -19,12 +19,6 @@ parameters:
 			path: ../src/symfony/src/Security/Authentication/Token/WebauthnToken.php
 
 		-
-			rawMessage: Instanceof between Webauthn\AuthenticatorAssertionResponse|Webauthn\AuthenticatorAttestationResponse and Webauthn\AuthenticatorResponse will always evaluate to true.
-			identifier: instanceof.alwaysTrue
-			count: 1
-			path: ../src/symfony/src/Security/Authentication/WebauthnBadgeListener.php
-
-		-
 			rawMessage: 'Webauthn\Bundle\Security\Authentication\WebauthnPassport::__construct() does not call parent constructor from Symfony\Component\Security\Http\Authenticator\Passport\Passport.'
 			identifier: constructor.missingParentCall
 			count: 1
