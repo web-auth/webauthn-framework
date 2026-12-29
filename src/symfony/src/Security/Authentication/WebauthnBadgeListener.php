@@ -95,6 +95,10 @@ final readonly class WebauthnBadgeListener
         }
 
         try {
+            $data->isRedeemableBy($badge->scope) || throw InvalidDataException::create(
+                $data,
+                'The options were not issued by this endpoint.'
+            );
             switch (true) {
                 case $publicKeyCredentialRequestOptions instanceof PublicKeyCredentialRequestOptions && $response instanceof AuthenticatorAssertionResponse:
                     $this->processRequest(

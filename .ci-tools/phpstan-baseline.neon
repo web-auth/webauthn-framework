@@ -142,12 +142,6 @@ parameters:
 			path: ../src/symfony/src/Security/Authentication/WebauthnBadgeListener.php
 
 		-
-			rawMessage: Instanceof between Webauthn\AuthenticatorAssertionResponse|Webauthn\AuthenticatorAttestationResponse and Webauthn\AuthenticatorResponse will always evaluate to true.
-			identifier: instanceof.alwaysTrue
-			count: 1
-			path: ../src/symfony/src/Security/Authentication/WebauthnBadgeListener.php
-
-		-
 			rawMessage: '''
 				Instanceof references deprecated interface Webauthn\Bundle\Repository\CanSaveCredentialSource:
 				since 5.3, use CanSaveCredentialRecord instead. Will be removed in 6.0.
