@@ -61,7 +61,7 @@ final class PublicKeyCreationCeremonyTest extends AbstractTestCase
         bool $valid
     ): void {
         $options = PublicKeyCredentialCreationOptions::create(
-            PublicKeyCredentialRpEntity::create('Example', 'localhost'),
+            PublicKeyCredentialRpEntity::create('localhost'),
             PublicKeyCredentialUserEntity::create('alice', 'alice', 'Alice'),
             'challenge',
             [PublicKeyCredentialParameters::createPk($algorithm)]

@@ -13,7 +13,6 @@ use Webauthn\AuthenticatorAssertionResponse;
 use Webauthn\AuthenticatorAssertionResponseValidator;
 use Webauthn\AuthenticatorResponse;
 use Webauthn\Bundle\Repository\CanSaveCredentialRecord;
-use Webauthn\Bundle\Repository\CanSaveCredentialSource;
 use Webauthn\Bundle\Repository\CredentialRecordRepositoryInterface;
 use Webauthn\Bundle\Security\Storage\OptionsStorage;
 use Webauthn\CeremonyStep\CeremonyStepManagerFactory;
@@ -23,7 +22,6 @@ use Webauthn\Exception\AuthenticatorResponseVerificationException;
 use Webauthn\PublicKeyCredential;
 use Webauthn\PublicKeyCredentialOptions;
 use Webauthn\PublicKeyCredentialRequestOptions;
-use Webauthn\PublicKeyCredentialSource;
 use Webauthn\PublicKeyCredentialUserEntity;
 
 /**
@@ -155,10 +153,6 @@ final class WebauthnAssertionVerifier extends AbstractWebauthnVerifier
     {
         if ($this->repository instanceof CanSaveCredentialRecord) {
             $this->repository->saveCredentialRecord($credentialRecord);
-            return;
-        }
-        if ($this->repository instanceof CanSaveCredentialSource) {
-            $this->repository->saveCredentialSource(PublicKeyCredentialSource::fromCredentialRecord($credentialRecord));
         }
     }
 

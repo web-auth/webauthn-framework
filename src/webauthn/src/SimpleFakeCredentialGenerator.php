@@ -5,10 +5,11 @@ declare(strict_types=1);
 namespace Webauthn;
 
 use function count;
+use InvalidArgumentException;
 use function ord;
 use Psr\Cache\CacheItemPoolInterface;
+use function sprintf;
 use Symfony\Component\HttpFoundation\Request;
-use function trigger_deprecation;
 
 /**
  * Generates a stable list of decoy credentials for a username, so that the assertion options of an unknown username
@@ -23,6 +24,9 @@ use function trigger_deprecation;
  *
  * The decoys remain a best effort: the response time or the number of credentials can still differ from a registered
  * account, and only usernameless authentication fully hides whether an account exists.
+ *
+ * The secret is required since 6.0.0: an empty secret is refused with an InvalidArgumentException. The parameter keeps
+ * its position and its default value so that the arguments of existing callers do not shift.
  */
 final readonly class SimpleFakeCredentialGenerator implements FakeCredentialGenerator
 {
@@ -41,12 +45,10 @@ final readonly class SimpleFakeCredentialGenerator implements FakeCredentialGene
         array $shapes = [],
     ) {
         if ($secret === '') {
-            trigger_deprecation(
-                'web-auth/webauthn-lib',
-                '5.3.5',
-                'Instantiating "%s" without a secret is deprecated since 5.3.5 and a non-empty secret will be required in 6.0.0. With an empty secret the generated fake credentials depend only on the username and become predictable, which lets an unauthenticated requester tell fake responses from real ones and defeats the username enumeration protection. Provide a non-empty secret, for example the application secret.',
+            throw new InvalidArgumentException(sprintf(
+                'The secret of "%s" must not be empty. With an empty secret, the fake credentials depend only on the username and become predictable, which lets an unauthenticated requester tell fake responses from real ones and defeats the username enumeration protection. Provide a non-empty secret, for example the application secret.',
                 self::class
-            );
+            ));
         }
         $this->shapes = $shapes === [] ? self::defaultShapes() : array_values($shapes);
     }

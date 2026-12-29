@@ -7,13 +7,6 @@
     "types": "src/index.d.ts",
     "symfony": {
         "controllers": {
-            "webauthn": {
-                "main": "src/controller.js",
-                "name": "web-auth/webauthn-stimulus",
-                "webpackMode": "eager",
-                "fetch": "eager",
-                "enabled": false
-            },
             "authentication": {
                 "main": "src/authentication-controller.js",
                 "name": "web-auth/authentication",
@@ -33,7 +26,6 @@
             "@hotwired/stimulus": "^3.0.0",
             "@simplewebauthn/browser": "^13.2.0",
             "@web-auth/webauthn-stimulus": "path:%PACKAGE%/src/index.js",
-            "@web-auth/webauthn-stimulus/webauthn": "path:%PACKAGE%/src/controller.js",
             "@web-auth/webauthn-stimulus/authentication": "path:%PACKAGE%/src/authentication-controller.js",
             "@web-auth/webauthn-stimulus/registration": "path:%PACKAGE%/src/registration-controller.js",
             "@web-auth/webauthn-stimulus/signals": "path:%PACKAGE%/src/signals.js"

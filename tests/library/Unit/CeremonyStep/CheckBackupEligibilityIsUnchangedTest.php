@@ -132,7 +132,7 @@ final class CheckBackupEligibilityIsUnchangedTest extends AbstractTestCase
             $credentialRecord,
             $this->attestationResponse(AuthenticatorData::FLAG_UP),
             PublicKeyCredentialCreationOptions::create(
-                PublicKeyCredentialRpEntity::create('Test RP'),
+                PublicKeyCredentialRpEntity::create(),
                 PublicKeyCredentialUserEntity::create('alice', 'uid', 'Alice'),
                 'challenge-bytes'
             ),

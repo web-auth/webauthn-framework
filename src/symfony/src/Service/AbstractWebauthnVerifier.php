@@ -55,10 +55,9 @@ use Webauthn\SecurePaymentConfirmation\SpcVerifier;
  *
  * The stored options are only redeemed when they were issued under the scope of
  * this verifier, {@see AbstractWebauthnOptionsBuilder::DEFAULT_SCOPE} unless
- * {@see self::withScope()} narrows it. Options issued by the endpoints of the
- * firewall or of the `controllers` section are refused, and so are the options
- * of a helper bound to another scope. Options stored without scope by
- * application code are accepted.
+ * {@see self::withScope()} narrows it. The options of a helper bound to
+ * another scope are refused. Options stored without scope by application
+ * code are accepted.
  *
  * Implements {@see CanLogData} and {@see CanDispatchEvents} so the bundle's
  * autoconfiguration tags propagate the configured logger and event dispatcher
@@ -122,9 +121,9 @@ abstract class AbstractWebauthnVerifier implements CanLogData, CanDispatchEvents
     }
 
     /**
-     * Override the set of accepted origins for this single verification.
-     * Equivalent to the global `webauthn.allowed_origins` configuration but
-     * scoped to the current verifier instance: the underlying
+     * Set the accepted origins for this single verification. Without them,
+     * the verifier only accepts an HTTPS origin on the host of the request.
+     * The setting is scoped to the current verifier instance: the underlying
      * {@see \Webauthn\CeremonyStep\CeremonyStepManagerFactory} is asked to
      * produce a fresh {@see \Webauthn\CeremonyStep\CeremonyStepManager} that
      * uses these origins, without mutating the factory's global state.

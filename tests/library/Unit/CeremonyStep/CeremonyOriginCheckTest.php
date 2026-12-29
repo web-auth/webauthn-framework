@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Webauthn\Tests\Unit\CeremonyStep;
 
+use function class_exists;
+use function method_exists;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use ReflectionProperty;
@@ -11,11 +13,12 @@ use Webauthn\CeremonyStep\CeremonyStep;
 use Webauthn\CeremonyStep\CeremonyStepManager;
 use Webauthn\CeremonyStep\CeremonyStepManagerFactory;
 use Webauthn\CeremonyStep\CheckAllowedOrigins;
-use Webauthn\CeremonyStep\CheckOrigin;
+use Webauthn\CeremonyStep\CheckSameOrigin;
 
 /**
- * Without allowed origins, the ceremonies still check the origin with CheckOrigin, which triggers a deprecation for
- * the origins 6.0.0 refuses. With allowed origins, set on the factory or per call, they use CheckAllowedOrigins.
+ * Without allowed origins, the ceremonies only accept an HTTPS origin on the host of the request (CheckSameOrigin).
+ * With allowed origins, set on the factory or per call, they use CheckAllowedOrigins. CheckOrigin, which accepted the
+ * Relying Party ID and all its subdomains, and the secured Relying Party IDs are removed.
  *
  * @see https://github.com/web-auth/webauthn-framework/issues/1021
  * @internal
@@ -23,13 +26,13 @@ use Webauthn\CeremonyStep\CheckOrigin;
 final class CeremonyOriginCheckTest extends TestCase
 {
     #[Test]
-    public function withoutAllowedOriginsTheCeremoniesFallBackToCheckOrigin(): void
+    public function withoutAllowedOriginsTheCeremoniesOnlyAcceptTheOriginOfTheRequest(): void
     {
         $factory = new CeremonyStepManagerFactory();
 
-        static::assertInstanceOf(CheckOrigin::class, self::originCheckOf($factory->creationCeremony()));
-        static::assertInstanceOf(CheckOrigin::class, self::originCheckOf($factory->conditionalCreateCeremony()));
-        static::assertInstanceOf(CheckOrigin::class, self::originCheckOf($factory->requestCeremony()));
+        static::assertInstanceOf(CheckSameOrigin::class, self::originCheckOf($factory->creationCeremony()));
+        static::assertInstanceOf(CheckSameOrigin::class, self::originCheckOf($factory->conditionalCreateCeremony()));
+        static::assertInstanceOf(CheckSameOrigin::class, self::originCheckOf($factory->requestCeremony()));
     }
 
     #[Test]
@@ -53,12 +56,19 @@ final class CeremonyOriginCheckTest extends TestCase
         );
     }
 
+    #[Test]
+    public function theRelyingPartyIdCheckAndTheSecuredRelyingPartyIdsAreRemoved(): void
+    {
+        static::assertFalse(class_exists('Webauthn\CeremonyStep\CheckOrigin'));
+        static::assertFalse(method_exists(CeremonyStepManagerFactory::class, 'setSecuredRelyingPartyId'));
+    }
+
     private static function originCheckOf(CeremonyStepManager $ceremonyStepManager): CeremonyStep
     {
         /** @var list<CeremonyStep> $steps */
         $steps = (new ReflectionProperty(CeremonyStepManager::class, 'steps'))->getValue($ceremonyStepManager);
         foreach ($steps as $step) {
-            if ($step instanceof CheckOrigin || $step instanceof CheckAllowedOrigins) {
+            if ($step instanceof CheckSameOrigin || $step instanceof CheckAllowedOrigins) {
                 return $step;
             }
         }

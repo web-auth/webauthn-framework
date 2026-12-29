@@ -203,7 +203,7 @@ final class EnterpriseAttestationTest extends TestCase
     private function creationOptions(string $attestation): PublicKeyCredentialCreationOptions
     {
         return PublicKeyCredentialCreationOptions::create(
-            PublicKeyCredentialRpEntity::create('Example', 'localhost'),
+            PublicKeyCredentialRpEntity::create('localhost'),
             PublicKeyCredentialUserEntity::create('alice', 'alice-handle', 'Alice'),
             self::CHALLENGE,
             [PublicKeyCredentialParameters::createPk(-7)],

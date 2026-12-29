@@ -61,7 +61,6 @@ use Webauthn\PublicKeyCredentialUserEntity;
 use Webauthn\Tests\Bundle\Unit\Service\Fixture\ConvertingCredentialRepository;
 use Webauthn\Tests\Bundle\Unit\Service\Fixture\InMemoryCredentialRepository;
 use Webauthn\Tests\Bundle\Unit\Service\Fixture\InMemoryOptionsStorage;
-use Webauthn\Tests\Bundle\Unit\Service\Fixture\LegacyConvertingCredentialRepository;
 use Webauthn\Tests\Bundle\Unit\Service\Fixture\SaveableInMemoryCredentialRepository;
 use Webauthn\Tests\PackedAttestationFixture;
 use Webauthn\Tests\SpcCeremonyFixture as SpcFixture;
@@ -274,23 +273,6 @@ final class WebauthnResponseVerifierTest extends TestCase
         static::assertSame(42, $result->credentialRecord->counter);
         static::assertSame(42, $repository->findOneByCredentialId('cred-id')?->counter);
         static::assertSame(1, $repository->saveCount);
-    }
-
-    #[Test]
-    public function forAssertionSavesTheUpdatedCredentialRecordThroughTheDeprecatedInterface(): void
-    {
-        $repository = new LegacyConvertingCredentialRepository($this->record('cred-id'));
-
-        $this->verifier(
-            serializer: $this->serializerReturning($this->fakeAssertionCredential('cred-id')),
-            storage: $this->storageWith($this->requestOptions()),
-            repository: $repository,
-            assertionValidator: $this->validatorMovingTheCounterTo(42),
-        )
-            ->forAssertion('example.com')
-            ->verify($this->jsonRequest());
-
-        static::assertSame(42, $repository->findOneByCredentialId('cred-id')?->counter);
     }
 
     #[Test]
@@ -587,7 +569,7 @@ final class WebauthnResponseVerifierTest extends TestCase
                 )
             ),
             storage: $this->storageWith(PublicKeyCredentialCreationOptions::create(
-                rp: PublicKeyCredentialRpEntity::create('', 'localhost'),
+                rp: PublicKeyCredentialRpEntity::create('localhost'),
                 user: PublicKeyCredentialUserEntity::create('alice', 'user-handle', 'Alice'),
                 challenge: $challenge,
                 pubKeyCredParams: [PublicKeyCredentialParameters::createPk(-7)],
@@ -1304,7 +1286,7 @@ final class WebauthnResponseVerifierTest extends TestCase
     private function creationOptions(string $rpId = 'example.com'): PublicKeyCredentialCreationOptions
     {
         return PublicKeyCredentialCreationOptions::create(
-            rp: PublicKeyCredentialRpEntity::create('', $rpId),
+            rp: PublicKeyCredentialRpEntity::create($rpId),
             user: PublicKeyCredentialUserEntity::create('alice', 'user-handle', 'Alice'),
             challenge: random_bytes(32),
         );

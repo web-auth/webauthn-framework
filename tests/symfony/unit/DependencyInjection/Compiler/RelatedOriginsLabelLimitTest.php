@@ -132,15 +132,14 @@ final class RelatedOriginsLabelLimitTest extends TestCase
     }
 
     /**
-     * @param array<string> $allowedOrigins
+     * @param array<string> $relatedOrigins
      */
-    private function compile(array $allowedOrigins, bool $labelLimitCheck, bool $withResolver): ContainerBuilder
+    private function compile(array $relatedOrigins, bool $labelLimitCheck, bool $withResolver): ContainerBuilder
     {
         $container = new ContainerBuilder();
         $container->setDefinition(CeremonyStepManagerFactory::class, new Definition(CeremonyStepManagerFactory::class));
         $container->setDefinition(Loader::class, new Definition(Loader::class));
-        $container->setParameter('webauthn.allowed_origins', $allowedOrigins);
-        $container->setParameter('webauthn.allow_subdomains', false);
+        $container->setParameter('webauthn.related_origins.origins', $relatedOrigins);
         $container->setParameter('webauthn.related_origins.label_limit_check', $labelLimitCheck);
         if ($withResolver) {
             $container->setDefinition(PublicSuffixResolver::class, new Definition(PdpPublicSuffixResolver::class));

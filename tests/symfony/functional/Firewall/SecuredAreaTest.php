@@ -8,7 +8,7 @@ use ParagonIE\ConstantTime\Base64UrlSafe;
 use PHPUnit\Framework\Attributes\Test;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Serializer\SerializerInterface;
-use Webauthn\Bundle\Repository\PublicKeyCredentialSourceRepositoryInterface;
+use Webauthn\Bundle\Repository\CredentialRecordRepositoryInterface;
 use Webauthn\Bundle\Security\Storage\Item;
 use Webauthn\PublicKeyCredentialCreationOptions;
 use Webauthn\PublicKeyCredentialDescriptor;
@@ -159,11 +159,12 @@ final class SecuredAreaTest extends WebauthnTestCase
         // Given
         $client = static::createClient([], [
             'HTTPS' => 'on',
+            'HTTP_HOST' => 'webauthn.spomky-labs.com',
         ]);
         $client->disableReboot();
         $userEntityRepository = static::getContainer()->get(PublicKeyCredentialUserEntityRepository::class);
         $userEntityRepository->ensureUserDoesNotExist('john');
-        $credentialRepository = static::getContainer()->get(PublicKeyCredentialSourceRepositoryInterface::class);
+        $credentialRepository = static::getContainer()->get(CredentialRecordRepositoryInterface::class);
         $credentialRepository->ensureCredentialNotExist(
             base64_decode('WT7a99M1zA3XUBBvEwXqPzP0C3zNoS/SpmMpv2sG2YM=', true)
         );

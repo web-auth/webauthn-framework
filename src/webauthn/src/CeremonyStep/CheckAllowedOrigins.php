@@ -10,7 +10,6 @@ use InvalidArgumentException;
 use function is_array;
 use function is_string;
 use function sprintf;
-use function trigger_deprecation;
 use Webauthn\AuthenticationExtensions\AuthenticationExtensions;
 use Webauthn\AuthenticatorAssertionResponse;
 use Webauthn\AuthenticatorAttestationResponse;
@@ -18,7 +17,6 @@ use Webauthn\CredentialRecord;
 use Webauthn\Exception\AuthenticatorResponseVerificationException;
 use Webauthn\PublicKeyCredentialCreationOptions;
 use Webauthn\PublicKeyCredentialRequestOptions;
-use Webauthn\PublicKeyCredentialSource;
 
 final readonly class CheckAllowedOrigins implements CeremonyStep
 {
@@ -72,14 +70,6 @@ final readonly class CheckAllowedOrigins implements CeremonyStep
         ?string $userHandle,
         string $host
     ): void {
-        if ($credentialRecord instanceof PublicKeyCredentialSource) {
-            trigger_deprecation(
-                'web-auth/webauthn-lib',
-                '5.3',
-                'Passing a PublicKeyCredentialSource to "%s::process()" is deprecated, pass a CredentialRecord instead.',
-                self::class
-            );
-        }
         $authData = $authenticatorResponse instanceof AuthenticatorAssertionResponse ? $authenticatorResponse->authenticatorData : $authenticatorResponse->attestationObject->authData;
         $C = $authenticatorResponse->clientDataJSON;
 

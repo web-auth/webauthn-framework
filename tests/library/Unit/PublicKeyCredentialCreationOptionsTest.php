@@ -204,7 +204,7 @@ final class PublicKeyCredentialCreationOptionsTest extends AbstractTestCase
     public function mediationDefaultsToNull(): void
     {
         $options = PublicKeyCredentialCreationOptions::create(
-            PublicKeyCredentialRpEntity::create('Test'),
+            PublicKeyCredentialRpEntity::create(),
             PublicKeyCredentialUserEntity::create('alice', 'uid', 'Alice'),
             'challenge',
         );
@@ -216,7 +216,7 @@ final class PublicKeyCredentialCreationOptionsTest extends AbstractTestCase
     public function conditionalMediationIsAcceptedAndStored(): void
     {
         $options = PublicKeyCredentialCreationOptions::create(
-            PublicKeyCredentialRpEntity::create('Test'),
+            PublicKeyCredentialRpEntity::create(),
             PublicKeyCredentialUserEntity::create('alice', 'uid', 'Alice'),
             'challenge',
             mediation: PublicKeyCredentialCreationOptions::MEDIATION_CONDITIONAL,
@@ -232,7 +232,7 @@ final class PublicKeyCredentialCreationOptionsTest extends AbstractTestCase
         $this->expectExceptionMessage('Invalid mediation requirement');
 
         PublicKeyCredentialCreationOptions::create(
-            PublicKeyCredentialRpEntity::create('Test'),
+            PublicKeyCredentialRpEntity::create(),
             PublicKeyCredentialUserEntity::create('alice', 'uid', 'Alice'),
             'challenge',
             mediation: 'invalid',
@@ -245,7 +245,7 @@ final class PublicKeyCredentialCreationOptionsTest extends AbstractTestCase
         // The browser receives `mediation` via the JS API, not via the server-side options dictionary.
         // Leaking it in the JSON would pollute the payload without any client-side effect.
         $options = PublicKeyCredentialCreationOptions::create(
-            PublicKeyCredentialRpEntity::create('Test'),
+            PublicKeyCredentialRpEntity::create(),
             PublicKeyCredentialUserEntity::create('alice', 'uid', 'Alice'),
             'challenge',
             mediation: PublicKeyCredentialCreationOptions::MEDIATION_CONDITIONAL,
@@ -263,7 +263,7 @@ final class PublicKeyCredentialCreationOptionsTest extends AbstractTestCase
         // The bundle's OptionsStorage uses PHP native serialize/unserialize to persist
         // the options between the request and response phases.
         $options = PublicKeyCredentialCreationOptions::create(
-            PublicKeyCredentialRpEntity::create('Test'),
+            PublicKeyCredentialRpEntity::create(),
             PublicKeyCredentialUserEntity::create('alice', 'uid', 'Alice'),
             'challenge',
             mediation: PublicKeyCredentialCreationOptions::MEDIATION_CONDITIONAL,
@@ -279,7 +279,7 @@ final class PublicKeyCredentialCreationOptionsTest extends AbstractTestCase
     public function attestationFormatsRoundTripToJson(): void
     {
         $options = PublicKeyCredentialCreationOptions::create(
-            PublicKeyCredentialRpEntity::create('Test'),
+            PublicKeyCredentialRpEntity::create(),
             PublicKeyCredentialUserEntity::create('alice', 'uid', 'Alice'),
             'challenge',
             attestationFormats: ['packed', 'fido-u2f'],
@@ -303,7 +303,7 @@ final class PublicKeyCredentialCreationOptionsTest extends AbstractTestCase
     public function emptyAttestationFormatsAreOmittedFromJson(): void
     {
         $options = PublicKeyCredentialCreationOptions::create(
-            PublicKeyCredentialRpEntity::create('Test'),
+            PublicKeyCredentialRpEntity::create(),
             PublicKeyCredentialUserEntity::create('alice', 'uid', 'Alice'),
             'challenge',
         );
@@ -325,7 +325,7 @@ final class PublicKeyCredentialCreationOptionsTest extends AbstractTestCase
 
         /** @phpstan-ignore-next-line */
         PublicKeyCredentialCreationOptions::create(
-            PublicKeyCredentialRpEntity::create('Test'),
+            PublicKeyCredentialRpEntity::create(),
             PublicKeyCredentialUserEntity::create('alice', 'uid', 'Alice'),
             'challenge',
             attestationFormats: ['packed', 42],

@@ -11,7 +11,7 @@
             },
             "rp": {
                 "id": "localhost",
-                "name": "Test RP"
+                "name": "localhost"
             },
             "user": {
                 "id": "rgj8FrHyTT7Ur35rFuQPM-RLpjFBMp1wjBRrqw1w2Bc",
@@ -48,7 +48,7 @@
             },
             "rp": {
                 "id": "localhost",
-                "name": "Test RP"
+                "name": "localhost"
             },
             "user": {
                 "id": "rgj8FrHyTT7Ur35rFuQPM-RLpjFBMp1wjBRrqw1w2Bc",
