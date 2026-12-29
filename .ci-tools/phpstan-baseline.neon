@@ -184,6 +184,33 @@ parameters:
 			path: ../src/symfony/src/Security/Http/Authenticator/WebauthnAuthenticator.php
 
 		-
+			rawMessage: '''
+				Call to method fromCredentialRecord() of deprecated class Webauthn\PublicKeyCredentialSource:
+				since 5.3, use CredentialRecord instead. Will be removed in 6.0.
+			'''
+			identifier: staticMethod.deprecatedClass
+			count: 1
+			path: ../src/symfony/src/Service/WebauthnAssertionVerifier.php
+
+		-
+			rawMessage: '''
+				Call to method saveCredentialSource() of deprecated interface Webauthn\Bundle\Repository\CanSaveCredentialSource:
+				since 5.3, use CanSaveCredentialRecord instead. Will be removed in 6.0.
+			'''
+			identifier: method.deprecatedInterface
+			count: 1
+			path: ../src/symfony/src/Service/WebauthnAssertionVerifier.php
+
+		-
+			rawMessage: '''
+				Instanceof references deprecated interface Webauthn\Bundle\Repository\CanSaveCredentialSource:
+				since 5.3, use CanSaveCredentialRecord instead. Will be removed in 6.0.
+			'''
+			identifier: instanceof.deprecatedInterface
+			count: 1
+			path: ../src/symfony/src/Service/WebauthnAssertionVerifier.php
+
+		-
 			rawMessage: 'Method Webauthn\Bundle\Service\AbstractWebauthnOptionsBuilder::parseDto() should return T of object but returns mixed.'
 			identifier: return.type
 			count: 1

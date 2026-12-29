@@ -58,8 +58,10 @@ use Webauthn\PublicKeyCredentialParameters;
 use Webauthn\PublicKeyCredentialRequestOptions;
 use Webauthn\PublicKeyCredentialRpEntity;
 use Webauthn\PublicKeyCredentialUserEntity;
+use Webauthn\Tests\Bundle\Unit\Service\Fixture\ConvertingCredentialRepository;
 use Webauthn\Tests\Bundle\Unit\Service\Fixture\InMemoryCredentialRepository;
 use Webauthn\Tests\Bundle\Unit\Service\Fixture\InMemoryOptionsStorage;
+use Webauthn\Tests\Bundle\Unit\Service\Fixture\LegacyConvertingCredentialRepository;
 use Webauthn\Tests\Bundle\Unit\Service\Fixture\SaveableInMemoryCredentialRepository;
 use Webauthn\Tests\PackedAttestationFixture;
 use Webauthn\Tests\SpcCeremonyFixture as SpcFixture;
@@ -249,6 +251,133 @@ final class WebauthnResponseVerifierTest extends TestCase
             ->verify($this->jsonRequest());
 
         static::assertSame($stored, $result->credentialRecord);
+    }
+
+    /**
+     * The counter is what detects a cloned authenticator: the value of this ceremony has to be in the store for the
+     * next one to be compared with it.
+     */
+    #[Test]
+    public function forAssertionSavesTheUpdatedCredentialRecord(): void
+    {
+        $repository = new ConvertingCredentialRepository($this->record('cred-id'));
+
+        $result = $this->verifier(
+            serializer: $this->serializerReturning($this->fakeAssertionCredential('cred-id')),
+            storage: $this->storageWith($this->requestOptions()),
+            repository: $repository,
+            assertionValidator: $this->validatorMovingTheCounterTo(42),
+        )
+            ->forAssertion('example.com')
+            ->verify($this->jsonRequest());
+
+        static::assertSame(42, $result->credentialRecord->counter);
+        static::assertSame(42, $repository->findOneByCredentialId('cred-id')?->counter);
+        static::assertSame(1, $repository->saveCount);
+    }
+
+    #[Test]
+    public function forAssertionSavesTheUpdatedCredentialRecordThroughTheDeprecatedInterface(): void
+    {
+        $repository = new LegacyConvertingCredentialRepository($this->record('cred-id'));
+
+        $this->verifier(
+            serializer: $this->serializerReturning($this->fakeAssertionCredential('cred-id')),
+            storage: $this->storageWith($this->requestOptions()),
+            repository: $repository,
+            assertionValidator: $this->validatorMovingTheCounterTo(42),
+        )
+            ->forAssertion('example.com')
+            ->verify($this->jsonRequest());
+
+        static::assertSame(42, $repository->findOneByCredentialId('cred-id')?->counter);
+    }
+
+    #[Test]
+    public function forAssertionSavesInTheOverriddenRepositoryOnly(): void
+    {
+        $default = new ConvertingCredentialRepository($this->record('cred-id'));
+        $override = new ConvertingCredentialRepository($this->record('cred-id'));
+
+        $this->verifier(
+            serializer: $this->serializerReturning($this->fakeAssertionCredential('cred-id')),
+            storage: $this->storageWith($this->requestOptions()),
+            repository: $default,
+            assertionValidator: $this->validatorMovingTheCounterTo(42),
+        )
+            ->forAssertion('example.com')
+            ->withCredentialRepository($override)
+            ->verify($this->jsonRequest());
+
+        static::assertSame(42, $override->findOneByCredentialId('cred-id')?->counter);
+        static::assertSame(0, $default->saveCount);
+    }
+
+    #[Test]
+    public function forAssertionSavesNothingWhenTheVerificationFails(): void
+    {
+        $repository = new ConvertingCredentialRepository($this->record('cred-id'));
+        $assertionValidator = $this->createMock(AuthenticatorAssertionResponseValidator::class);
+        $assertionValidator->method('check')
+            ->willThrowException(AuthenticatorResponseVerificationException::create('Invalid signature.'));
+
+        try {
+            $this->verifier(
+                serializer: $this->serializerReturning($this->fakeAssertionCredential('cred-id')),
+                storage: $this->storageWith($this->requestOptions()),
+                repository: $repository,
+                assertionValidator: $assertionValidator,
+            )
+                ->forAssertion('example.com')
+                ->verify($this->jsonRequest());
+
+            static::fail('Expected ' . WebauthnAuthenticationFailureException::class);
+        } catch (WebauthnAuthenticationFailureException) {
+            static::assertSame(0, $repository->saveCount);
+        }
+    }
+
+    /**
+     * Reporting a success while the new counter is lost would hide a clone at the next ceremony.
+     */
+    #[Test]
+    public function forAssertionFailsWhenTheUpdatedCredentialRecordCannotBeSaved(): void
+    {
+        try {
+            $this->verifier(
+                serializer: $this->serializerReturning($this->fakeAssertionCredential('cred-id')),
+                storage: $this->storageWith($this->requestOptions()),
+                repository: new ConvertingCredentialRepository($this->record('cred-id'), true),
+                assertionValidator: $this->validatorMovingTheCounterTo(42),
+            )
+                ->forAssertion('example.com')
+                ->verify($this->jsonRequest());
+        } catch (WebauthnAuthenticationFailureException $exception) {
+            static::assertSame('The store is unavailable.', $exception->getPrevious()?->getMessage());
+
+            return;
+        }
+
+        static::fail('Expected ' . WebauthnAuthenticationFailureException::class);
+    }
+
+    #[Test]
+    public function anSpcPaymentSavesTheUpdatedCredentialRecord(): void
+    {
+        $fixture = new SpcFixture();
+        $context = SpcFixture::context();
+        $storage = new InMemoryOptionsStorage();
+        $storage->store(Item::create($fixture->paymentOptions($context), null)->withScope('spc-payment')->withSpc($context));
+        $record = $fixture->record();
+        $repository = new ConvertingCredentialRepository($record);
+
+        $result = $this->verifier(serializer: SpcFixture::serializer(), storage: $storage, repository: $repository, clock: new MockClock(SpcFixture::CLOCK))
+            ->forAssertion(SpcFixture::RP_ID)->withSpc()->withScope('spc-payment')
+            ->verify($this->jsonRequest(json_encode($fixture->payment($context), JSON_THROW_ON_ERROR)));
+
+        static::assertNotNull($result->spc);
+        static::assertSame(1, $repository->saveCount);
+        static::assertEquals($result->credentialRecord, $repository->findOneByCredentialId($record->publicKeyCredentialId));
     }
 
     #[Test]
@@ -1235,6 +1364,20 @@ final class WebauthnResponseVerifierTest extends TestCase
             rawId: $rawId,
             response: $response,
         );
+    }
+
+    private function validatorMovingTheCounterTo(int $counter): AuthenticatorAssertionResponseValidator
+    {
+        $validator = $this->createMock(AuthenticatorAssertionResponseValidator::class);
+        $validator->expects(static::once())
+            ->method('check')
+            ->willReturnCallback(static function (CredentialRecord $record) use ($counter): CredentialRecord {
+                $record->counter = $counter;
+
+                return $record;
+            });
+
+        return $validator;
     }
 
     private function record(string $credentialId): CredentialRecord

@@ -12,6 +12,8 @@ use Symfony\Component\Serializer\SerializerInterface;
 use Webauthn\AuthenticatorAssertionResponse;
 use Webauthn\AuthenticatorAssertionResponseValidator;
 use Webauthn\AuthenticatorResponse;
+use Webauthn\Bundle\Repository\CanSaveCredentialRecord;
+use Webauthn\Bundle\Repository\CanSaveCredentialSource;
 use Webauthn\Bundle\Repository\CredentialRecordRepositoryInterface;
 use Webauthn\Bundle\Security\Storage\OptionsStorage;
 use Webauthn\CeremonyStep\CeremonyStepManagerFactory;
@@ -21,6 +23,7 @@ use Webauthn\Exception\AuthenticatorResponseVerificationException;
 use Webauthn\PublicKeyCredential;
 use Webauthn\PublicKeyCredentialOptions;
 use Webauthn\PublicKeyCredentialRequestOptions;
+use Webauthn\PublicKeyCredentialSource;
 use Webauthn\PublicKeyCredentialUserEntity;
 
 /**
@@ -30,10 +33,12 @@ use Webauthn\PublicKeyCredentialUserEntity;
  *
  * The credential record matching the response's `rawId` is fetched from the
  * autowired {@see CredentialRecordRepositoryInterface} and updated in place by
- * the underlying validator (counter, backup state, `uvInitialized`). Persistence
- * of these updates is left to the repository implementation, mirroring the
- * legacy {@see \Webauthn\Bundle\Controller\AssertionResponseController}: Doctrine
- * repositories flush automatically through the unit of work.
+ * the underlying validator (counter, backup state, `uvInitialized`). The updated
+ * record is then saved, SPC payments included, when that repository implements
+ * {@see CanSaveCredentialRecord}. A repository without this interface is only
+ * read: the application has to store the record of the result itself, otherwise
+ * the next ceremony is compared with an outdated counter. The verification fails
+ * when the record cannot be saved.
  *
  * Per-verifier overrides supported through fluent setters (build a fresh
  * {@see \Webauthn\CeremonyStep\CeremonyStepManager} on top of a clone of the
@@ -67,7 +72,7 @@ final class WebauthnAssertionVerifier extends AbstractWebauthnVerifier
     /**
      * Override the bundle's `CredentialRecordRepositoryInterface` for this single
      * verification (e.g. multi-tenant setups where each route reads from its own
-     * credential store).
+     * credential store). The updated record is saved in this repository as well.
      */
     public function withCredentialRepository(CredentialRecordRepositoryInterface $repository): static
     {
@@ -124,7 +129,7 @@ final class WebauthnAssertionVerifier extends AbstractWebauthnVerifier
 
         if ($this->spcCredential !== null) {
             $context = $this->spcContext ?? throw AuthenticatorResponseVerificationException::create('Missing SPC context.');
-            $this->spcResult = $this->resolveSpcVerifier($this->configuredFactory())->verifyPayment(
+            $spcResult = $this->resolveSpcVerifier($this->configuredFactory())->verifyPayment(
                 $credentialRecord,
                 $this->spcCredential,
                 $options,
@@ -133,11 +138,28 @@ final class WebauthnAssertionVerifier extends AbstractWebauthnVerifier
                 $context,
             );
 
-            return $this->spcResult->credentialRecord;
+            $this->saveCredential($spcResult->credentialRecord);
+            $this->spcResult = $spcResult;
+
+            return $spcResult->credentialRecord;
         }
 
-        return $this->resolveValidator()
+        $updatedRecord = $this->resolveValidator()
             ->check($credentialRecord, $response, $options, $request->getHost(), $userEntity?->id);
+        $this->saveCredential($updatedRecord);
+
+        return $updatedRecord;
+    }
+
+    private function saveCredential(CredentialRecord $credentialRecord): void
+    {
+        if ($this->repository instanceof CanSaveCredentialRecord) {
+            $this->repository->saveCredentialRecord($credentialRecord);
+            return;
+        }
+        if ($this->repository instanceof CanSaveCredentialSource) {
+            $this->repository->saveCredentialSource(PublicKeyCredentialSource::fromCredentialRecord($credentialRecord));
+        }
     }
 
     private function resolveValidator(): AuthenticatorAssertionResponseValidator
