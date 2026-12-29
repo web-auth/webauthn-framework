@@ -29,7 +29,11 @@ jobs:
 
     steps:
       - name: Checkout repository
+        # A manual run publishes the content of the tag it names, not the one of
+        # the branch it is started from.
         uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.version || github.ref }}
 
       - name: Setup Node.js
         # Node 24 ships npm >= 11.5.1, required for Trusted Publisher (OIDC).
@@ -77,6 +81,32 @@ jobs:
           npm version ${{ steps.get_version.outputs.version }} --no-git-tag-version
           echo "Updated package.json to version ${{ steps.get_version.outputs.version }}"
 
+      - name: Choose the dist-tag
+        id: dist_tag
+        if: steps.already_published.outputs.skip == 'false'
+        # "latest" is what `npm install` picks, so only the highest version may
+        # have it: npm refuses to move it back to a maintenance release. Such a
+        # release gets the tag of its branch instead, "release-5.4" for 5.4.x.
+        # A bare "5.4" or "v5.4" is not possible, npm rejects a tag that reads
+        # as a semver range.
+        env:
+          VERSION: ${{ steps.get_version.outputs.version }}
+        run: |
+          LATEST="$(npm view @web-auth/webauthn-stimulus dist-tags.latest)"
+          if [[ ! "$LATEST" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Unable to read the latest version from npm (got '$LATEST')."
+            exit 1
+          fi
+          if [[ "$VERSION" == *-* ]]; then
+            DIST_TAG="next"
+          elif [[ "$(printf '%s\n' "$LATEST" "$VERSION" | sort -V | tail -n 1)" == "$VERSION" ]]; then
+            DIST_TAG="latest"
+          else
+            DIST_TAG="release-${VERSION%.*}"
+          fi
+          echo "dist_tag=$DIST_TAG" >> "$GITHUB_OUTPUT"
+          echo "Publishing $VERSION as $DIST_TAG (latest on npm: $LATEST)"
+
       - name: Publish to NPM
         if: steps.already_published.outputs.skip == 'false'
         # Authenticates via npm Trusted Publisher (OIDC). The job's
@@ -84,7 +114,9 @@ jobs:
         # configuration on npmjs (web-auth/webauthn-framework +
         # npm-publish.yml) are all that is needed — no NPM token.
         working-directory: ./src/stimulus/assets
-        run: npm publish --provenance
+        env:
+          DIST_TAG: ${{ steps.dist_tag.outputs.dist_tag }}
+        run: npm publish --provenance --tag "$DIST_TAG"
 
       - name: Ensure GitHub Release exists
         # Idempotent: a release for this tag may already exist (created when
