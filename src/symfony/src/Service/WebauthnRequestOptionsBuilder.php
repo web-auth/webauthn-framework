@@ -31,9 +31,9 @@ use Webauthn\PublicKeyCredentialUserEntity;
  * explicit list is provided through {@see self::withAllowCredentials()}.
  *
  * When the JSON body carried a `username` (e.g. a login form posted
- * `{"username":"alice"}`) but no credential can be listed for it, because user
- * resolution fails or because the resolved user has no registered credential,
- * the builder consults the autowired {@see FakeCredentialGenerator} to produce
+ * `{"username":"alice"}`) but no credential can be listed for it, because no
+ * user is set or because the resolved user has no registered credential, the
+ * builder consults the autowired {@see FakeCredentialGenerator} to produce
  * **fake** `allowCredentials`. This prevents username enumeration: the response
  * shape is identical whether or not the username matches a real user. Disable
  * with {@see self::withFakeCredentialGenerator()} (pass `null`).
@@ -65,6 +65,12 @@ final class WebauthnRequestOptionsBuilder extends AbstractWebauthnOptionsBuilder
         parent::__construct($storage, $serializer, $validator, $credentialRepository, $clock);
     }
 
+    /**
+     * The exception of a {@see UserEntityGuesser} that finds no user leaves
+     * {@see self::build()}: no fake credential is generated, and the response
+     * tells an unknown username from a known one. When the username comes from the
+     * request, resolve the user first and call this method only if there is one.
+     */
     public function withUser(PublicKeyCredentialUserEntity|UserEntityGuesser $user): static
     {
         $clone = clone $this;
