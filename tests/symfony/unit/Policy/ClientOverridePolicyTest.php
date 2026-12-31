@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Webauthn\Tests\Bundle\Unit\Policy;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Webauthn\AuthenticationExtensions\AuthenticationExtension;
@@ -183,6 +184,64 @@ final class ClientOverridePolicyTest extends TestCase
                 'enabled' => true,
             ],
         ]))->getEffectiveExtensions(null, $server));
+    }
+
+    /**
+     * @return iterable<string, array{ClientOverridePolicy}>
+     */
+    public static function policiesThatAcceptTwoExtensions(): iterable
+    {
+        yield 'typed rule' => [
+            ClientOverridePolicy::fromRules(extensions: ClientOverrideRule::restrictTo(['uvm', 'credProtect'])),
+        ];
+        yield 'nested array' => [
+            new ClientOverridePolicy([
+                'extensions' => [
+                    'enabled' => true,
+                    'allowed_values' => ['uvm', 'credProtect'],
+                ],
+            ]),
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('policiesThatAcceptTwoExtensions')]
+    public function theClientOnlyAddsTheExtensionsTheRuleAccepts(ClientOverridePolicy $policy): void
+    {
+        $effective = $policy->getEffectiveExtensions([
+            'credBlob' => 'not accepted',
+            'uvm' => true,
+            'minPinLength' => true,
+            'credProtect' => 2,
+        ], AuthenticationExtensions::create());
+
+        static::assertSame(['uvm', 'credProtect'], array_keys($effective->extensions));
+        static::assertTrue($effective->get('uvm')->value);
+        static::assertSame(2, $effective->get('credProtect')->value);
+    }
+
+    #[Test]
+    public function aRuleThatAcceptsNoExtensionLetsTheClientAddNone(): void
+    {
+        $policy = ClientOverridePolicy::fromRules(extensions: ClientOverrideRule::restrictTo([]));
+
+        $effective = $policy->getEffectiveExtensions([
+            'uvm' => true,
+        ], self::serverExtensions());
+
+        static::assertSame(['payment', 'credProps'], array_keys($effective->extensions));
+    }
+
+    #[Test]
+    public function theRuleDoesNotApplyToTheExtensionsOfTheServer(): void
+    {
+        $policy = ClientOverridePolicy::fromRules(extensions: ClientOverrideRule::restrictTo(['uvm']));
+
+        $effective = $policy->getEffectiveExtensions([
+            'uvm' => true,
+        ], self::serverExtensions());
+
+        static::assertSame(['payment', 'credProps', 'uvm'], array_keys($effective->extensions));
     }
 
     private static function serverExtensions(): AuthenticationExtensions

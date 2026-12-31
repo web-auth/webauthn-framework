@@ -93,6 +93,9 @@ final readonly class ClientOverridePolicy
      * Whatever the rule, the client never replaces an `enterprise` conveyance
      * of the server, not even with `none`: see
      * {@see self::getEffectiveValue()}.
+     *
+     * The values of the `$extensions` rule are extension identifiers: see
+     * {@see self::getEffectiveExtensions()}.
      */
     public static function fromRules(
         ?ClientOverrideRule $userVerification = null,
@@ -162,10 +165,11 @@ final readonly class ClientOverridePolicy
 
     /**
      * Resolve the extensions to use. The extensions set by the server are never removed nor replaced: when the
-     * `extensions` field is overridable, the client may only add extensions the server did not set. A client that
-     * sends no extensions, or an empty object, therefore gets the extensions of the server, and an extension input
-     * that the server relies on during the ceremony, such as the Secure Payment Confirmation `payment` input, stays
-     * in the stored options.
+     * `extensions` field is overridable, the client may only add extensions the server did not set and whose
+     * identifier the rule accepts: `ClientOverrideRule::restrictTo(['credProps'])` lets it add `credProps` and nothing
+     * else. A client that sends no extensions, or an empty object, therefore gets the extensions of the server, and an
+     * extension input that the server relies on during the ceremony, such as the Secure Payment Confirmation `payment`
+     * input, stays in the stored options.
      *
      * @param array<array-key, mixed>|null $clientExtensions Extension inputs sent by the client, by identifier
      */
@@ -179,7 +183,10 @@ final readonly class ClientOverridePolicy
 
         $extensions = array_values($serverExtensions->extensions);
         foreach ($clientExtensions as $name => $value) {
-            if (! is_string($name) || $serverExtensions->has($name)) {
+            if (! is_string($name)
+                || $serverExtensions->has($name)
+                || ! $this->isValueAllowed('extensions', $name)
+            ) {
                 continue;
             }
             $extensions[] = AuthenticationExtension::create($name, $value);

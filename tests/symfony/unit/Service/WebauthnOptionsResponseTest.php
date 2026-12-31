@@ -625,6 +625,39 @@ final class WebauthnOptionsResponseTest extends TestCase
     }
 
     #[Test]
+    public function forRequestOnlyAddsTheClientExtensionsTheRuleAccepts(): void
+    {
+        $storage = new InMemoryOptionsStorage();
+
+        $this->helper($storage)
+            ->forRequest('example.com')
+            ->withClientOverrides(ClientOverridePolicy::fromRules(
+                extensions: ClientOverrideRule::restrictTo(['uvm']),
+            ))
+            ->build($this->jsonRequest('{"extensions": {"credBlob": true, "uvm": true}}'));
+
+        $extensions = $storage->last()
+            ->getPublicKeyCredentialOptions()
+            ->extensions;
+        static::assertSame(['uvm'], array_keys($extensions->extensions));
+    }
+
+    #[Test]
+    public function forCreationOnlyAddsTheClientExtensionsTheRuleAccepts(): void
+    {
+        $storage = new InMemoryOptionsStorage();
+
+        $this->helper($storage)
+            ->forCreation('example.com', PublicKeyCredentialUserEntity::create('alice', 'handle', 'Alice'))
+            ->withClientOverrides(ClientOverridePolicy::fromRules(
+                extensions: ClientOverrideRule::restrictTo(['credProps']),
+            ))
+            ->build($this->jsonRequest('{"extensions": {"credBlob": "AQID", "credProps": true}}'));
+
+        static::assertSame(['credProps'], array_keys(self::storedCreationOptions($storage)->extensions->extensions));
+    }
+
+    #[Test]
     public function builderSettersReturnClonesAndDoNotMutateTheReceiver(): void
     {
         $base = $this->helper()
