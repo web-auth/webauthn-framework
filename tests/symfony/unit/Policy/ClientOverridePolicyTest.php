@@ -244,6 +244,68 @@ final class ClientOverridePolicyTest extends TestCase
         static::assertSame(['payment', 'credProps', 'uvm'], array_keys($effective->extensions));
     }
 
+    /**
+     * @return iterable<string, array{ClientOverrideRule}>
+     */
+    public static function rulesOnTheExtensions(): iterable
+    {
+        yield 'any extension' => [ClientOverrideRule::any()];
+        yield 'a list that names them' => [
+            ClientOverrideRule::restrictTo(['appid', 'appidExclude', 'payment', 'uvm']),
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('rulesOnTheExtensions')]
+    public function theClientNeverAddsAnExtensionThatChangesTheVerification(ClientOverrideRule $rule): void
+    {
+        $policy = ClientOverridePolicy::fromRules(extensions: $rule);
+
+        $effective = $policy->getEffectiveExtensions([
+            'appid' => 'https://other.example',
+            'appidExclude' => 'https://other.example',
+            'payment' => [
+                'isPayment' => true,
+            ],
+            'uvm' => true,
+        ], AuthenticationExtensions::create());
+
+        static::assertSame(['uvm'], array_keys($effective->extensions));
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function extensionsReservedToTheServer(): iterable
+    {
+        yield 'appid' => ['appid'];
+        yield 'appidExclude' => ['appidExclude'];
+        yield 'payment' => ['payment'];
+    }
+
+    #[Test]
+    #[DataProvider('extensionsReservedToTheServer')]
+    public function theServerCanSetAnExtensionThatChangesTheVerification(string $identifier): void
+    {
+        $policy = ClientOverridePolicy::fromRules(extensions: ClientOverrideRule::any());
+
+        $effective = $policy->getEffectiveExtensions([
+            $identifier => 'client value',
+        ], AuthenticationExtensions::create([AuthenticationExtension::create($identifier, 'server value')]));
+
+        static::assertSame('server value', $effective->get($identifier)->value);
+    }
+
+    #[Test]
+    #[DataProvider('extensionsReservedToTheServer')]
+    public function anExtensionReservedToTheServerIsNotAnAllowedValue(string $identifier): void
+    {
+        $policy = ClientOverridePolicy::fromRules(extensions: ClientOverrideRule::any());
+
+        static::assertFalse($policy->isValueAllowed('extensions', $identifier));
+        static::assertTrue($policy->isValueAllowed('extensions', 'uvm'));
+    }
+
     private static function serverExtensions(): AuthenticationExtensions
     {
         return AuthenticationExtensions::create([

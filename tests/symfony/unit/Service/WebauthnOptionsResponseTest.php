@@ -658,6 +658,22 @@ final class WebauthnOptionsResponseTest extends TestCase
     }
 
     #[Test]
+    public function forRequestDoesNotLetTheClientTurnTheCeremonyIntoAPayment(): void
+    {
+        $storage = new InMemoryOptionsStorage();
+
+        $this->helper($storage)
+            ->forRequest('example.com')
+            ->withClientOverrides(ClientOverridePolicy::fromRules(extensions: ClientOverrideRule::any()))
+            ->build($this->jsonRequest('{"extensions": {"payment": {"isPayment": true}, "uvm": true}}'));
+
+        $extensions = $storage->last()
+            ->getPublicKeyCredentialOptions()
+            ->extensions;
+        static::assertSame(['uvm'], array_keys($extensions->extensions));
+    }
+
+    #[Test]
     public function builderSettersReturnClonesAndDoNotMutateTheReceiver(): void
     {
         $base = $this->helper()
