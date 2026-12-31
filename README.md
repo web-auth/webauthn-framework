@@ -42,7 +42,7 @@ Or
 
 # Supported Versions
 
-The list of the supported versions is available [on this page](https://github.com/web-auth/webauthn-framework/blob/4.8.x/RELEASES.md).
+The list of the supported versions is available [on this page](RELEASES.md).
 
 # Contributing
 
