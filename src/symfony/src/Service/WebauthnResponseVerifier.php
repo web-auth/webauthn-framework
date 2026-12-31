@@ -41,7 +41,8 @@ use Webauthn\MetadataService\CanLogData;
  *     $result = $this->verifier
  *         ->forAssertion('example.com')
  *         ->verify($request);
- *     // $result->credentialRecord has its counter / backup state updated
+ *     // $result->credentialRecord has its counter / backup state updated, and is
+ *     // saved when the repository implements CanSaveCredentialRecord
  *
  *     // Per-controller origin override (mirrors the legacy
  *     // controllers[].allowed_origins YAML option)
